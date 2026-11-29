@@ -20,6 +20,7 @@ import { useCodingStats } from "./stats";
 import { game, pushKill, runtime, type BotHandle } from "./store";
 import { sound } from "./sound";
 import { GunModel } from "./Gun";
+import { collectTargets } from "./raycast";
 
 const interact = (station: string, label: string, item?: number) => ({ interact: { station, label, item } });
 
@@ -27,8 +28,13 @@ export function World() {
   const ref = useRef<THREE.Group>(null);
   useEffect(() => {
     runtime.world = ref.current;
+    if (ref.current) {
+      ref.current.updateMatrixWorld(true);
+      runtime.targets = collectTargets(ref.current);
+    }
     return () => {
       runtime.world = null;
+      runtime.targets = [];
     };
   }, []);
 

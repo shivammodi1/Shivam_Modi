@@ -170,12 +170,15 @@ function Minimap() {
       const [px, py] = toMap(p.x, p.z);
       // Facing direction: yaw 0 looks toward -z, which is up on the map.
       const a = -p.yaw - Math.PI / 2;
-      g.fillStyle = `color-mix(in srgb, ${getAgentTheme().alt} 22%, transparent)`;
+      // Canvas can't parse color-mix() everywhere, so fade the cone with globalAlpha instead.
+      g.fillStyle = getAgentTheme().alt;
+      g.globalAlpha = 0.22;
       g.beginPath();
       g.moveTo(px, py);
       g.arc(px, py, 34, a - 0.55, a + 0.55);
       g.closePath();
       g.fill();
+      g.globalAlpha = 1;
       g.fillStyle = getAgentTheme().alt;
       g.beginPath();
       g.arc(px, py, 4.5, 0, Math.PI * 2);

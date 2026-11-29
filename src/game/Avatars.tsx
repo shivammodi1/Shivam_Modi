@@ -33,7 +33,8 @@ export function RemotePlayers() {
     <group>
       {ids.map((id) => {
         const p = remotes.get(id);
-        return p ? <Avatar key={`${id}:${rev}`} player={p} /> : null;
+        // Keyed by id only: a profile change (rev) re-renders here, and the plate rebuilds without a remount.
+        return p ? <Avatar key={id} player={p} /> : null;
       })}
     </group>
   );
@@ -61,7 +62,9 @@ function nameplate(name: string, color: string) {
 function Avatar({ player }: { player: RemotePlayer }) {
   const root = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
-  const plate = useMemo(() => nameplate(player.name, player.color), [player.name, player.color]);
+  // `player` is mutated in place by net.ts; reading name/colour at render picks up profile changes.
+  const { name, color } = player;
+  const plate = useMemo(() => nameplate(name, color), [name, color]);
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: player.color, roughness: 0.45, metalness: 0.2 }), [player.color]);
   const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: "#1b232c", roughness: 0.6 }), []);
   const glow = useMemo(() => new THREE.MeshStandardMaterial({ color: player.color, emissive: player.color, emissiveIntensity: 2 }), [player.color]);

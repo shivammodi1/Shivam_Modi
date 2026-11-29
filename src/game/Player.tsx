@@ -6,6 +6,7 @@ import { collide, SPAWN } from "./layout";
 import { game, MAG_SIZE, openPanel, RESERVE_START, runtime, toggleMute } from "./store";
 import { sound } from "./sound";
 import { sendMove, sendShot } from "./net";
+import { castFirst } from "./raycast";
 
 const EYE = 1.65;
 const RUN_SPEED = 5.6;
@@ -175,12 +176,9 @@ export function Player() {
     if (runtime.muzzle) runtime.muzzle.getWorldPosition(tmpFrom);
     else tmpFrom.copy(camera.position);
 
-    let hit: Hit | undefined;
-    if (runtime.world) {
-      raycaster.set(camera.position, tmpDir);
-      raycaster.far = 200;
-      hit = raycaster.intersectObject(runtime.world, true).find((h) => !findUserData(h.object, "passThrough"));
-    }
+    raycaster.set(camera.position, tmpDir);
+    raycaster.far = 200;
+    const hit: Hit | undefined = castFirst(raycaster, runtime.targets, true);
 
     if (!hit) {
       tmpTo.copy(camera.position).addScaledVector(tmpDir, 80);
@@ -294,13 +292,13 @@ export function Player() {
     sendMove(s.x, s.y, s.z, s.yaw, s.pitch);
 
     // --- what is the crosshair on? (every 4th frame is plenty)
-    if (++s.frame % 4 === 0 && runtime.world) {
+    if (++s.frame % 4 === 0) {
       let prompt: { station: StationId; item?: number; label: string } | null = null;
       if (active) {
         camera.getWorldDirection(tmpDir);
         raycaster.set(camera.position, tmpDir);
         raycaster.far = INTERACT_RANGE;
-        const first = raycaster.intersectObject(runtime.world, true)[0];
+        const first = castFirst(raycaster, runtime.targets, false);
         prompt = first ? findUserData(first.object, "interact") ?? null : null;
       }
       const cur = st.prompt;

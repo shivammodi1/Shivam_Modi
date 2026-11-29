@@ -37,6 +37,7 @@ export interface GameState {
 
 let state: GameState = initialState();
 const listeners = new Set<() => void>();
+const feedTimers = new Set<ReturnType<typeof setTimeout>>();
 
 function initialState(): GameState {
   return {
@@ -69,6 +70,8 @@ export const game = {
     return () => listeners.delete(listener);
   },
   reset() {
+    feedTimers.forEach(clearTimeout);
+    feedTimers.clear();
     state = initialState();
     listeners.forEach((l) => l());
   },
@@ -91,6 +94,8 @@ export interface BotHandle {
 export const runtime = {
   canvas: null as HTMLCanvasElement | null,
   world: null as Object3D | null,
+  /** Flat list of world meshes for raycasts, collected once the world has mounted. */
+  targets: [] as Object3D[],
   muzzle: null as Object3D | null,
   player: { x: 0, z: 0, yaw: 0 },
   bots: new Map<number, BotHandle>(),
@@ -138,5 +143,9 @@ export function pushKill(victim: string, headshot: boolean) {
     headshots: s.headshots + (headshot ? 1 : 0),
     feed: [item, ...s.feed].slice(0, 5),
   }));
-  setTimeout(() => game.set((s) => ({ feed: s.feed.filter((f) => f.id !== item.id) })), 5000);
+  const timer = setTimeout(() => {
+    feedTimers.delete(timer);
+    game.set((s) => ({ feed: s.feed.filter((f) => f.id !== item.id) }));
+  }, 5000);
+  feedTimers.add(timer);
 }

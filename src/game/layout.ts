@@ -43,12 +43,13 @@ export const BOXES: Box[] = [
 
 export const CIRCLES: Circle[] = [HOLOGRAM, ...TROPHY_Z.map((z) => ({ x: TROPHY_X, z, r: 0.75 }))];
 
-/** Pushes a player circle out of walls, props and live bots. */
+/** Pushes a player circle out of walls, props and live bots. Runs every frame, so it allocates nothing but the result. */
 export function collide(x: number, z: number, r: number) {
   x = clamp(x, -ROOM.halfX + r, ROOM.halfX - r);
   z = clamp(z, -ROOM.halfZ + r, ROOM.halfZ - r);
 
-  for (const b of BOXES) {
+  for (let i = 0; i < BOXES.length; i++) {
+    const b = BOXES[i];
     const cx = clamp(x, b.minX, b.maxX);
     const cz = clamp(z, b.minZ, b.maxZ);
     const dx = x - cx;
@@ -61,30 +62,46 @@ export function collide(x: number, z: number, r: number) {
       z = cz + (dz / d) * r;
     } else {
       // Centre is inside the box: leave by the nearest face.
-      const exits = [x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z];
-      const i = exits.indexOf(Math.min(...exits));
-      if (i === 0) x = b.minX - r;
-      else if (i === 1) x = b.maxX + r;
-      else if (i === 2) z = b.minZ - r;
+      const left = x - b.minX;
+      const right = b.maxX - x;
+      const back = z - b.minZ;
+      const front = b.maxZ - z;
+      const m = Math.min(left, right, back, front);
+      if (m === left) x = b.minX - r;
+      else if (m === right) x = b.maxX + r;
+      else if (m === back) z = b.minZ - r;
       else z = b.maxZ + r;
     }
   }
 
-  const circles: Circle[] = [...CIRCLES];
-  runtime.bots.forEach((bot) => {
-    if (bot.alive) circles.push({ x: bot.x, z: bot.z, r: BOT_RADIUS });
-  });
-  for (const c of circles) {
-    const dx = x - c.x;
-    const dz = z - c.z;
-    const min = r + c.r;
-    const d2 = dx * dx + dz * dz;
-    if (d2 >= min * min || d2 < 1e-8) continue;
-    const d = Math.sqrt(d2);
-    x = c.x + (dx / d) * min;
-    z = c.z + (dz / d) * min;
+  for (let i = 0; i < CIRCLES.length; i++) {
+    const c = CIRCLES[i];
+    const p = pushOutOfCircle(x, z, r, c.x, c.z, c.r);
+    x = p.x;
+    z = p.z;
+  }
+  for (const bot of runtime.bots.values()) {
+    if (!bot.alive) continue;
+    const p = pushOutOfCircle(x, z, r, bot.x, bot.z, BOT_RADIUS);
+    x = p.x;
+    z = p.z;
   }
   return { x, z };
+}
+
+const pushed = { x: 0, z: 0 };
+function pushOutOfCircle(x: number, z: number, r: number, cx: number, cz: number, cr: number) {
+  pushed.x = x;
+  pushed.z = z;
+  const dx = x - cx;
+  const dz = z - cz;
+  const min = r + cr;
+  const d2 = dx * dx + dz * dz;
+  if (d2 >= min * min || d2 < 1e-8) return pushed;
+  const d = Math.sqrt(d2);
+  pushed.x = cx + (dx / d) * min;
+  pushed.z = cz + (dz / d) * min;
+  return pushed;
 }
 
 export const MINIMAP_MARKS: { station: StationId; x: number; z: number; label: string }[] = [
