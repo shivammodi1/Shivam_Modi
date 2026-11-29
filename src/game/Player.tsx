@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { STATIONS, type StationId } from "./data";
 import { collide, SPAWN } from "./layout";
-import { game, MAG_SIZE, openPanel, RESERVE_START, runtime, toggleMute } from "./store";
+import { game, MAG_SIZE, openPanel, RELOAD_S, RESERVE_START, runtime, toggleMute } from "./store";
+import { damp } from "./anim/spring";
 import { sound } from "./sound";
 import { sendMove, sendShot } from "./net";
 import { castFirst } from "./raycast";
@@ -17,11 +18,13 @@ const RADIUS = 0.42;
 const SENSITIVITY = 0.0021;
 const FIRE_INTERVAL = 1 / 9.75; // Vandal fire rate
 const BURST_GAP_S = 0.25;
-const RELOAD_S = 1.9;
 const BODY_DAMAGE = 40;
 const HEAD_DAMAGE = 160;
 const INTERACT_RANGE = 6;
 const STRIDE_M = 2.1;
+const HIP_FOV = 78;
+const ADS_FOV = 58;
+const ADS_SPREAD = 0.4;
 
 const raycaster = new THREE.Raycaster();
 const tmpDir = new THREE.Vector3();
@@ -41,7 +44,7 @@ function isLocked() {
 }
 
 export function Player() {
-  const { camera } = useThree();
+  const camera = useThree((st) => st.camera) as THREE.PerspectiveCamera;
   const keys = useRef(new Set<string>()).current;
   const s = useRef({
     x: SPAWN.x,
@@ -60,6 +63,7 @@ export function Player() {
     spray: 0,
     reloadEnd: 0,
     frame: 0,
+    bob: 0,
   }).current;
 
   useLayoutEffect(() => {
@@ -72,7 +76,7 @@ export function Player() {
     if (st.reloading || st.ammo === MAG_SIZE) return;
     game.set({ reloading: true });
     s.reloadEnd = performance.now() / 1000 + RELOAD_S;
-    runtime.gun.reload = 0;
+    runtime.weapon.startReload();
     sound.reload();
   };
 
@@ -81,16 +85,31 @@ export function Player() {
       if (!isLocked()) return;
       // Some browsers emit a huge spike on the first event after locking.
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
-      s.yaw -= e.movementX * SENSITIVITY;
-      s.pitch = Math.max(-1.45, Math.min(1.45, s.pitch - e.movementY * SENSITIVITY));
-      runtime.gun.swayX = Math.max(-0.04, Math.min(0.04, runtime.gun.swayX + e.movementX * 0.00035));
-      runtime.gun.swayY = Math.max(-0.03, Math.min(0.03, runtime.gun.swayY + e.movementY * 0.00025));
+      // Zoomed in, the same mouse movement turns less, so aim feels the same.
+      const sens = SENSITIVITY * (camera.fov / HIP_FOV);
+      s.yaw -= e.movementX * sens;
+      s.pitch = Math.max(-1.45, Math.min(1.45, s.pitch - e.movementY * sens));
+      runtime.look.dx += e.movementX;
+      runtime.look.dy += e.movementY;
+    };
+    const setAds = (on: boolean) => {
+      if (runtime.weapon.aiming === on) return;
+      runtime.weapon.setAds(on);
+      game.set({ ads: on });
+      sound.ads(on);
     };
     const onMouseDown = (e: MouseEvent) => {
-      if (isLocked() && e.button === 0 && !game.get().chatOpen) s.firing = true;
+      if (!isLocked() || game.get().chatOpen) return;
+      if (e.button === 0) s.firing = true;
+      if (e.button === 2) setAds(true);
     };
     const onMouseUp = (e: MouseEvent) => {
       if (e.button === 0) s.firing = false;
+      if (e.button === 2) setAds(false);
+    };
+    const onContextMenu = (e: MouseEvent) => {
+      // Right mouse aims; never open the browser menu over the game.
+      if (e.target === runtime.canvas || isLocked()) e.preventDefault();
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === "KeyM") {
@@ -109,6 +128,7 @@ export function Player() {
       keys.add(e.code);
       if (e.repeat) return;
       if (e.code === "KeyR") startReload();
+      if (e.code === "KeyV" && runtime.weapon.startInspect()) sound.inspect();
       if (e.code === "KeyE" || e.code === "KeyF") {
         const p = game.get().prompt;
         if (p) openPanel(p.station, p.item);
@@ -119,15 +139,20 @@ export function Player() {
     const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
     const onLockChange = () => {
       const locked = isLocked();
-      game.set(locked ? { locked } : { locked, chatOpen: false });
-      if (!locked) {
+      game.set(locked ? { locked } : { locked, chatOpen: false, ads: false });
+      if (locked) {
+        // Raise the gun each time play (re)starts: first click, back from a panel or the pause menu.
+        runtime.weapon.draw();
+      } else {
         keys.clear();
         s.firing = false;
+        runtime.weapon.release();
       }
     };
     const onBlur = () => {
       keys.clear();
       s.firing = false;
+      if (runtime.weapon.aiming) setAds(false);
     };
 
     window.addEventListener("mousemove", onMouseMove);
@@ -136,6 +161,7 @@ export function Player() {
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
+    window.addEventListener("contextmenu", onContextMenu);
     document.addEventListener("pointerlockchange", onLockChange);
     return () => {
       window.removeEventListener("mousemove", onMouseMove);
@@ -144,6 +170,7 @@ export function Player() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("contextmenu", onContextMenu);
       document.removeEventListener("pointerlockchange", onLockChange);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,13 +183,13 @@ export function Player() {
     s.spray += 1;
     game.set((st) => ({ ammo: st.ammo - 1, shots: st.shots + 1 }));
     sound.shoot();
-    runtime.gun.kick = 1;
-    runtime.gun.flash = 1;
+    runtime.weapon.fire();
 
     // First bullet is accurate; spray, running and jumping all bloom, like the real thing.
     let spread = s.spray <= 1 ? 0 : Math.min(0.0045 * s.spray, 0.04);
     spread += speed01 > 0.55 ? 0.03 * speed01 : 0;
     if (!s.grounded) spread += 0.06;
+    if (runtime.weapon.aiming) spread *= ADS_SPREAD;
 
     s.recoil += s.spray <= 8 ? 0.011 : 0.004;
     if (s.spray > 8) s.yaw += (Math.random() - 0.5) * 0.012;
@@ -254,23 +281,24 @@ export function Player() {
         sound.step();
       }
     }
-    runtime.gun.moving = s.grounded ? speed01 : 0.2;
-    runtime.gun.bob += horiz * dt * 2.4;
+    runtime.move.speed01 = speed01;
+    runtime.move.grounded = s.grounded;
+    s.bob += horiz * dt * 2.4;
 
     // --- reload
     if (st.reloading) {
-      runtime.gun.reload = Math.min(1, 1 - (s.reloadEnd - now) / RELOAD_S);
       if (now >= s.reloadEnd) {
         const take = Math.min(MAG_SIZE - st.ammo, st.reserve);
         // The range never runs dry: an empty reserve refills.
         game.set({ ammo: st.ammo + take, reserve: st.reserve - take || RESERVE_START, reloading: false });
-        runtime.gun.reload = -1;
       }
     }
 
     // --- firing
     // At low frame rates a single frame may owe more than one bullet.
-    for (let shots = 0; shots < 3 && active && s.firing && now >= s.nextShotAt && !game.get().reloading; shots++) {
+    // No shooting while the gun is still coming up.
+    const ready = runtime.weapon.state !== "draw";
+    for (let shots = 0; shots < 3 && active && ready && s.firing && now >= s.nextShotAt && !game.get().reloading; shots++) {
       if (game.get().ammo <= 0) {
         sound.dryFire();
         s.nextShotAt = now + 0.3;
@@ -284,7 +312,14 @@ export function Player() {
       s.recoil -= s.recoil * Math.min(1, dt * 7);
     }
 
-    const bob = s.grounded ? Math.sin(runtime.gun.bob * 2) * 0.025 * speed01 : 0;
+    const bob = s.grounded ? Math.sin(s.bob * 2) * 0.025 * speed01 : 0;
+
+    // Aim-down-sights zoom.
+    const fov = damp(camera.fov, runtime.weapon.aiming ? ADS_FOV : HIP_FOV, 14, dt);
+    if (Math.abs(fov - camera.fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
     camera.position.set(s.x, s.y + EYE + bob, s.z);
     camera.rotation.set(Math.min(1.5, s.pitch + s.recoil), s.yaw, 0);
     runtime.player.x = s.x;

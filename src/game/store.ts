@@ -2,6 +2,9 @@ import { useSyncExternalStore } from "react";
 import type { Object3D, Vector3 } from "three";
 import type { StationId } from "./data";
 import { sound } from "./sound";
+import { WeaponAnimator } from "./anim/weapon";
+
+export { RELOAD_S } from "./anim/weapon";
 
 export const MAG_SIZE = 25;
 export const RESERVE_START = 75;
@@ -33,6 +36,8 @@ export interface GameState {
   hitmarker: { at: number; kill: boolean; head: boolean } | null;
   muted: boolean;
   chatOpen: boolean;
+  /** Aiming down sights (hides the crosshair). */
+  ads: boolean;
 }
 
 let state: GameState = initialState();
@@ -55,6 +60,7 @@ function initialState(): GameState {
     hitmarker: null,
     muted: sound.muted,
     chatOpen: false,
+    ads: false,
   };
 }
 
@@ -102,7 +108,12 @@ export const runtime = {
   gunScene: null as import("three").Scene | null,
   player: { x: 0, z: 0, yaw: 0 },
   bots: new Map<number, BotHandle>(),
-  gun: { kick: 0, reload: -1, flash: 0, bob: 0, moving: 0, swayX: 0, swayY: 0 },
+  /** First-person weapon motion; Player drives it, Viewmodel draws it. */
+  weapon: new WeaponAnimator(),
+  /** Mouse movement since the last frame, consumed by the viewmodel for sway. */
+  look: { dx: 0, dy: 0 },
+  /** Player movement for weapon bob. */
+  move: { speed01: 0, grounded: true },
   /** Filled by FrameMonitor for the ?debug overlay. */
   perf: { fps: 0, frameMs: 0, calls: 0, triangles: 0, textures: 0, geometries: 0, programs: 0 },
   spawnImpact: null as null | ((point: Vector3, normal: Vector3) => void),

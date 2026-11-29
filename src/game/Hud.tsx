@@ -23,6 +23,7 @@ export function Hud() {
   const feed = useGame((s) => s.feed);
   const hitmarker = useGame((s) => s.hitmarker);
   const muted = useGame((s) => s.muted);
+  const ads = useGame((s) => s.ads);
   const lastHead = feed[0]?.headshot;
 
   const accuracy = shots ? Math.round((hits / shots) * 100) : 0;
@@ -58,7 +59,7 @@ export function Hud() {
         ))}
       </div>
 
-      <div className="vl-crosshair">
+      <div className={`vl-crosshair ${ads ? "is-ads" : ""}`}>
         <i />
         <i />
         <i />
@@ -230,6 +231,8 @@ export function PauseMenu() {
             ["Shift", "Walk (silent)"],
             ["Space", "Jump"],
             ["Mouse", "Aim · click to fire"],
+            ["Right mouse", "Aim down sights"],
+            ["V", "Inspect weapon"],
             ["R", "Reload"],
             ["E", "Open station"],
             ["1 – 7", "Jump to section"],

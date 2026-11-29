@@ -112,6 +112,19 @@ class SoundEngine {
     this.tone({ t, type: "square", freq: 1900, freqEnd: 500, dur: 0.025, peak: 0.06 * volume });
   }
 
+  /** Weapon inspect: a soft cloth rustle and a metallic tick. */
+  inspect() {
+    const t = this.now;
+    this.burst({ t, filter: "bandpass", freq: 900, freqEnd: 1600, q: 0.8, dur: 0.22, peak: 0.08 });
+    this.tone({ t: t + 0.42, type: "square", freq: 2100, freqEnd: 1700, dur: 0.02, peak: 0.05 });
+    this.tone({ t: t + 1.0, type: "square", freq: 1900, freqEnd: 1500, dur: 0.02, peak: 0.05 });
+  }
+
+  /** Raising or lowering the sights. */
+  ads(on: boolean) {
+    this.burst({ filter: "bandpass", freq: on ? 1800 : 1200, freqEnd: on ? 2600 : 800, q: 1.2, dur: 0.07, peak: 0.06 });
+  }
+
   chatPing() {
     this.tone({ type: "triangle", freq: 1200, freqEnd: 1500, dur: 0.06, peak: 0.08 });
   }
