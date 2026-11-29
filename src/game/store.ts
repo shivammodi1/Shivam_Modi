@@ -87,7 +87,8 @@ export interface BotHandle {
   alive: boolean;
   x: number;
   z: number;
-  damage: (amount: number, head: boolean) => void;
+  /** `dirX`/`dirZ`: the shot's horizontal direction, so the bot leans away from the shooter. */
+  damage: (amount: number, head: boolean, dirX: number, dirZ: number) => void;
 }
 
 /** Per-frame mutable data shared between the 3D scene, the HUD minimap and effects. Not reactive. */

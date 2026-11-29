@@ -190,7 +190,8 @@ export function Player() {
         if (bot.alive) {
           game.set((st) => ({ hits: st.hits + 1 }));
           const head = hit.object.userData.part === "head";
-          bot.damage(head ? HEAD_DAMAGE : BODY_DAMAGE, head);
+          const flat = Math.hypot(tmpDir.x, tmpDir.z) || 1;
+          bot.damage(head ? HEAD_DAMAGE : BODY_DAMAGE, head, tmpDir.x / flat, tmpDir.z / flat);
         }
       } else if (hit.face && !findUserData(hit.object, "noDecal")) {
         tmpNormal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);

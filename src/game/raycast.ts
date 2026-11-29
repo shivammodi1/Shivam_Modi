@@ -26,12 +26,18 @@ function hasPassThrough(o: THREE.Object3D | null) {
 
 const hits: THREE.Intersection[] = [];
 
-/** Nearest hit among `targets`; optionally ignores pass-through volumes (bullets fly through the hologram). */
+/**
+ * Nearest hit among `targets`. Meshes hidden since collection (a dissolved bot) are skipped unless they are
+ * interaction volumes; `skipPassThrough` also ignores pass-through volumes (bullets fly through the hologram).
+ */
 export function castFirst(raycaster: THREE.Raycaster, targets: THREE.Object3D[], skipPassThrough: boolean) {
   hits.length = 0;
   raycaster.intersectObjects(targets, false, hits);
   for (let i = 0; i < hits.length; i++) {
-    if (!skipPassThrough || !hasPassThrough(hits[i].object)) return hits[i];
+    const o = hits[i].object;
+    if (o.userData.interact === undefined && !isShown(o)) continue;
+    if (skipPassThrough && hasPassThrough(o)) continue;
+    return hits[i];
   }
   return undefined;
 }

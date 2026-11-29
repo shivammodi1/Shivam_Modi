@@ -32,3 +32,17 @@ describe("castFirst", () => {
     expect(castFirst(ray, targets, false)?.object).toBe(ghost);
   });
 });
+
+describe("castFirst visibility", () => {
+  it("lets bullets pass a mesh hidden after targets were collected", () => {
+    const root = new THREE.Group();
+    const bot = box(-2);
+    const wall = box(-4);
+    root.add(bot, wall);
+    root.updateMatrixWorld(true);
+    const targets = collectTargets(root);
+    bot.visible = false;
+    const ray = new THREE.Raycaster(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1));
+    expect(castFirst(ray, targets, true)?.object).toBe(wall);
+  });
+});

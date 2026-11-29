@@ -56,12 +56,15 @@ export function PerfOverlay() {
 
   useEffect(() => {
     if (!on) return;
-    const w = window as unknown as { __lobbyDebug?: () => unknown };
+    const w = window as unknown as { __lobbyDebug?: () => unknown; __lobby?: unknown };
     w.__lobbyDebug = () => ({ ...runtime.perf, ...getQuality() });
+    // Debug-only handle for automated checks (damage a bot, read the weapon state).
+    w.__lobby = { runtime, game };
     const iv = setInterval(() => tick((n) => n + 1), 500);
     return () => {
       clearInterval(iv);
       delete w.__lobbyDebug;
+      delete w.__lobby;
     };
   }, [on]);
 

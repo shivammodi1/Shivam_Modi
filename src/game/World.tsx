@@ -19,9 +19,10 @@ import { ContactShadow } from "./Atmosphere";
 import { useAgentTheme } from "./theme";
 import { disposeEach, useDisposable } from "./disposable";
 import { useCodingStats } from "./stats";
-import { game, pushKill, runtime, type BotHandle } from "./store";
-import { sound } from "./sound";
+import { runtime } from "./store";
 import { GunModel } from "./Gun";
+import { Bot } from "./Bot";
+import { applyScreenEffect, createHologramMaterial } from "./shaders";
 import { collectTargets } from "./raycast";
 
 const interact = (station: string, label: string, item?: number) => ({ interact: { station, label, item } });
@@ -232,7 +233,8 @@ function Gallery() {
         const x = (i - 4) * 3.9;
         return (
           <group key={p.title} position={[x, 0, z]}>
-            <mesh position={[0, 3.4, 0.02]} userData={{ noDecal: true, ...interact("projects", p.title, i) }}>
+            {/* Sits in front of the backing box's face (z 0.02); at the same depth the box won and the shot showed black. */}
+            <mesh position={[0, 3.4, 0.045]} userData={{ noDecal: true, ...interact("projects", p.title, i) }}>
               <planeGeometry args={[3.4, 2.05]} />
               <meshBasicMaterial map={textures[i]} toneMapped={false} />
             </mesh>
@@ -246,7 +248,7 @@ function Gallery() {
             </mesh>
             <mesh position={[0, 1.95, 0.03]} userData={{ noDecal: true, ...interact("projects", p.title, i) }}>
               <planeGeometry args={[2.4, 0.6]} />
-              <meshBasicMaterial map={plaques[i]} toneMapped={false} />
+              <meshBasicMaterial ref={applyScreenEffect} map={plaques[i]} toneMapped={false} />
             </mesh>
           </group>
         );
@@ -367,11 +369,20 @@ function Hologram() {
   const tag = useDisposable(() => labelTexture({ title: PROFILE.name, kicker: `Agent · ${PROFILE.agentClass}`, subtitle: `${PROFILE.role} · press E`, accent: theme.alt, width: 1024, height: 256, align: "center" }), [theme.alt]);
   const glow = useDisposable(() => radialTexture(withAlpha(theme.alt, 0.6)), [theme.alt]);
   const spin = useRef<THREE.Group>(null);
+  const holo = useDisposable(() => createHologramMaterial(portrait, theme.alt), [portrait, theme.alt]);
+  const glitch = useRef({ next: 3 + Math.random() * 4, until: 0 }).current;
   const face = useRef<THREE.Group>(null);
   const { camera } = useThree();
   useMemo(() => (portrait.colorSpace = THREE.SRGBColorSpace), [portrait]);
 
   useFrame(({ clock }, dt) => {
+    // Every few seconds the portrait glitches for a moment.
+    const now = clock.elapsedTime;
+    if (now > glitch.next) {
+      glitch.until = now + 0.15;
+      glitch.next = now + 3 + Math.random() * 4;
+    }
+    holo.uniforms.uGlitch.value = now < glitch.until ? 1 : 0;
     if (spin.current) spin.current.rotation.y += dt * 0.5;
     if (face.current) {
       // Billboard on the vertical axis only, so the portrait never tilts.
@@ -404,7 +415,7 @@ function Hologram() {
       <group ref={face}>
         <mesh position-y={0}>
           <planeGeometry args={[1.62, 2.0]} />
-          <meshBasicMaterial map={portrait} transparent opacity={0.92} toneMapped={false} side={THREE.DoubleSide} />
+          <primitive object={holo} attach="material" />
         </mesh>
         <mesh position-y={-1.45}>
           <planeGeometry args={[2.8, 0.7]} />
@@ -447,7 +458,15 @@ function Terminal() {
       </mesh>
       <mesh position={[0, 1.85, -0.14]} rotation-x={-0.12} userData={{ noDecal: true, ...interact("comms", "Comms · contact & resume") }}>
         <planeGeometry args={[1.95, 1.1]} />
-        <meshBasicMaterial ref={scr} map={screen} transparent toneMapped={false} />
+        <meshBasicMaterial
+          ref={(m: THREE.MeshBasicMaterial | null) => {
+            scr.current = m;
+            applyScreenEffect(m);
+          }}
+          map={screen}
+          transparent
+          toneMapped={false}
+        />
       </mesh>
     </group>
   );
@@ -499,7 +518,7 @@ function CareerBoard() {
   return (
     <mesh position={[13, 3.4, FRONT_Z]} rotation-y={Math.PI} userData={{ noDecal: true, ...interact("career", job ? `${job.role} · ${job.company}` : "Career") }}>
       <planeGeometry args={[8, 3.5]} />
-      <meshBasicMaterial map={tex} toneMapped={false} />
+      <meshBasicMaterial ref={applyScreenEffect} map={tex} toneMapped={false} />
     </mesh>
   );
 }
@@ -526,93 +545,7 @@ function RankedBoard() {
   return (
     <mesh position={[-13, 3.4, FRONT_Z]} rotation-y={Math.PI} userData={{ noDecal: true, ...interact("ranked", "Ranked · coding profiles") }}>
       <planeGeometry args={[8, 3.5]} />
-      <meshBasicMaterial map={tex} toneMapped={false} />
+      <meshBasicMaterial ref={applyScreenEffect} map={tex} toneMapped={false} />
     </mesh>
-  );
-}
-
-const BOT_RESPAWN_S = 2.2;
-
-function Bot({ id, x, z, speed, amp, phase }: { id: number; x: number; z: number; speed: number; amp: number; phase: number }) {
-  const theme = useAgentTheme();
-  const root = useRef<THREE.Group>(null);
-  const pivot = useRef<THREE.Group>(null);
-  const bodyMat = useDisposable(() => new THREE.MeshStandardMaterial({ color: COLORS.bone, emissive: theme.accent, emissiveIntensity: 0, roughness: 0.5 }), [theme.accent]);
-  const st = useRef({ hp: 100, deadAt: 0, fall: 0, flash: 0 }).current;
-
-  const handle = useMemo<BotHandle>(() => {
-    const h: BotHandle = {
-      name: `BOT_${String(id).padStart(2, "0")}`,
-      alive: true,
-      x,
-      z,
-      damage(amount, head) {
-        if (!h.alive) return;
-        st.hp -= amount;
-        st.flash = 1;
-        const killed = st.hp <= 0;
-        game.set({ hitmarker: { at: performance.now(), kill: killed, head } });
-        if (head) sound.headshot();
-        else if (!killed) sound.hit();
-        if (killed) {
-          h.alive = false;
-          st.deadAt = performance.now() / 1000;
-          if (!head) sound.kill();
-          pushKill(h.name, head);
-        }
-      },
-    };
-    return h;
-  }, [id, x, z, st]);
-
-  useEffect(() => {
-    runtime.bots.set(id, handle);
-    return () => {
-      runtime.bots.delete(id);
-    };
-  }, [id, handle]);
-
-  useFrame(({ clock }, dt) => {
-    const now = performance.now() / 1000;
-    if (handle.alive) {
-      const cx = x + Math.sin(clock.elapsedTime * speed + phase) * amp;
-      handle.x = cx;
-      if (root.current) root.current.position.x = cx;
-      st.fall = Math.max(0, st.fall - dt * 4);
-    } else {
-      st.fall = Math.min(1, st.fall + dt * 5);
-      if (now - st.deadAt > BOT_RESPAWN_S) {
-        st.hp = 100;
-        handle.alive = true;
-      }
-    }
-    st.flash = Math.max(0, st.flash - dt * 8);
-    bodyMat.emissiveIntensity = st.flash * 1.5;
-    if (pivot.current) pivot.current.rotation.x = -st.fall * (Math.PI / 2) * 0.95;
-  });
-
-  const tag = { botId: id };
-  return (
-    <group ref={root} position={[x, 0, z]}>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.015}>
-        <circleGeometry args={[0.55, 24]} />
-        <meshBasicMaterial color={theme.accent} transparent opacity={0.35} />
-      </mesh>
-      <group ref={pivot}>
-        <mesh position-y={0.82} material={bodyMat} userData={{ ...tag, part: "body" }}>
-          <capsuleGeometry args={[0.3, 0.85, 6, 12]} />
-        </mesh>
-        <mesh position={[0, 1.25, 0]} material={bodyMat} userData={{ ...tag, part: "body" }}>
-          <boxGeometry args={[0.85, 0.18, 0.32]} />
-        </mesh>
-        <mesh position-y={1.6} material={bodyMat} userData={{ ...tag, part: "head" }}>
-          <sphereGeometry args={[0.19, 16, 12]} />
-        </mesh>
-        <mesh position={[0, 1.62, 0.15]} userData={{ ...tag, part: "head" }}>
-          <boxGeometry args={[0.26, 0.07, 0.08]} />
-          <meshStandardMaterial color="#ff7a2f" emissive="#ff7a2f" emissiveIntensity={1.8} />
-        </mesh>
-      </group>
-    </group>
   );
 }

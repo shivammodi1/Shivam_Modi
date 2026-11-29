@@ -384,7 +384,7 @@ export function concreteMaps() {
   map.needsUpdate = true;
 
   const rough = new Float32Array(size * size);
-  for (let i = 0; i < rough.length; i++) rough[i] = 0.32 + gloss[i] * 0.6;
+  for (let i = 0; i < rough.length; i++) rough[i] = 0.5 + gloss[i] * 0.38;
   const normalMap = normalFromHeight(height, size, 2.2);
   const roughnessMap = roughnessFrom(rough, size);
   normalMap.repeat.copy(map.repeat);
