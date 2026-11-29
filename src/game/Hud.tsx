@@ -7,6 +7,7 @@ import { getCallsign, remotes, sendChat, updateProfile, useNet } from "./net";
 import { ThemePicker } from "./ThemePicker";
 import { sound } from "./sound";
 import { getAgentTheme, useAgentTheme } from "./theme";
+import { QUALITY_SETTINGS, setQualitySetting, useQuality } from "./quality";
 
 export function Hud() {
   const locked = useGame((s) => s.locked);
@@ -257,6 +258,8 @@ export function PauseMenu() {
         <p className="vl-kicker vl-kicker--muted">Theme</p>
         <ThemePicker compact />
 
+        <GraphicsPicker />
+
         <div className="vl-pause__footer">
           <Link to="/" className="vl-link" onClick={() => sound.uiClick()}>
             ← Main menu
@@ -267,6 +270,34 @@ export function PauseMenu() {
         </div>
       </div>
     </div>
+  );
+}
+
+function GraphicsPicker() {
+  const q = useQuality();
+  return (
+    <>
+      <p className="vl-kicker vl-kicker--muted">
+        Graphics{q.setting === "auto" ? ` · auto (${q.tier})` : ""}
+      </p>
+      <div className="vl-pause__quick" role="radiogroup" aria-label="Graphics quality">
+        {QUALITY_SETTINGS.map((s) => (
+          <button
+            key={s}
+            role="radio"
+            aria-checked={q.setting === s}
+            className={`vl-chip ${q.setting === s ? "is-active" : ""}`}
+            onClick={() => {
+              sound.uiClick();
+              setQualitySetting(s);
+            }}
+            onMouseEnter={() => sound.uiHover()}
+          >
+            {s[0].toUpperCase() + s.slice(1)}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 

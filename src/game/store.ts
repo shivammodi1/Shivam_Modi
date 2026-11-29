@@ -100,6 +100,8 @@ export const runtime = {
   player: { x: 0, z: 0, yaw: 0 },
   bots: new Map<number, BotHandle>(),
   gun: { kick: 0, reload: -1, flash: 0, bob: 0, moving: 0, swayX: 0, swayY: 0 },
+  /** Filled by FrameMonitor for the ?debug overlay. */
+  perf: { fps: 0, frameMs: 0, calls: 0, triangles: 0, textures: 0, geometries: 0, programs: 0 },
   spawnImpact: null as null | ((point: Vector3, normal: Vector3) => void),
   spawnTracer: null as null | ((from: Vector3, to: Vector3) => void),
 };

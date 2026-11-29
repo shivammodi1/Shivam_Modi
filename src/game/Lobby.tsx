@@ -14,6 +14,8 @@ import { isTouchOnly } from "./device";
 import { RemotePlayers } from "./Avatars";
 import { connect, disconnect, getCallsign, updateProfile } from "./net";
 import { getAgentTheme, themeVars, useAgentTheme } from "./theme";
+import { FrameMonitor, PerfOverlay } from "./PerfOverlay";
+import { getQuality, resetQuality, targetDpr } from "./quality";
 import "./game.css";
 
 const FONT_WAIT_MS = 2500;
@@ -48,6 +50,7 @@ export default function Lobby() {
       sound.stopAmbience();
       if (document.pointerLockElement) document.exitPointerLock();
       runtime.canvas = null;
+      resetQuality();
     };
   }, []);
 
@@ -63,7 +66,7 @@ export default function Lobby() {
       {fontsReady && (
         <Canvas
           camera={{ fov: 78, near: 0.05, far: 200 }}
-          dpr={[1, 1.75]}
+          dpr={targetDpr(getQuality().tier)}
           gl={{ antialias: true, powerPreference: "high-performance" }}
           onCreated={({ gl }) => {
             runtime.canvas = gl.domElement;
@@ -73,6 +76,7 @@ export default function Lobby() {
         >
           <color attach="background" args={[theme.bg]} />
           <fog attach="fog" args={[theme.bg, 28, 70]} />
+          <FrameMonitor />
           <Suspense fallback={null}>
             {/* Remounting rebuilds the signs and lights in the new theme colours. */}
             <World key={theme.id} />
@@ -91,6 +95,7 @@ export default function Lobby() {
           <PanelOverlay />
         </>
       )}
+      <PerfOverlay />
       {!sceneReady && (
         <div className="vl-loading">
           <p className="vl-kicker">Loading map</p>
