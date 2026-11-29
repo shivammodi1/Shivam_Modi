@@ -247,7 +247,7 @@ function ProfilePanel({ onSwitch }: { onSwitch: (s: StationId) => void }) {
   return (
     <div className="vl-profile">
       <div className="vl-profile__portrait">
-        <img src="/profile.jpeg" alt={PROFILE.name} />
+        <img src="/profile.webp" alt={PROFILE.name} />
         <div className="vl-profile__class">
           <small>Class</small>
           <b>{PROFILE.agentClass}</b>

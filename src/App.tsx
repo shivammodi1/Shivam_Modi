@@ -3,9 +3,10 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import MainMenu from "./game/MainMenu";
 import Browse from "./game/Browse";
 import NotFound from "./game/NotFound";
+import { loadLobby } from "./game/preload";
 
 // three.js is large; only players who press Play download it.
-const Lobby = lazy(() => import("./game/Lobby"));
+const Lobby = lazy(loadLobby);
 
 // Paths from the previous site, so links already shared keep working.
 const LEGACY_REDIRECTS: Record<string, string> = {

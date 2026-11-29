@@ -6,9 +6,20 @@ import { isTouchOnly } from "./device";
 import { useCodingStats } from "./stats";
 import { ThemePicker } from "./ThemePicker";
 import { themeVars, useAgentTheme } from "./theme";
+import { loadLobby } from "./preload";
 import "./game.css";
 
 const MATCH_FOUND_MS = 1700;
+
+let lobbyRequested = false;
+/** Starts downloading the 3D lobby while the visitor is still deciding; harmless to call again. */
+function prefetchLobby() {
+  if (lobbyRequested || isTouchOnly()) return;
+  lobbyRequested = true;
+  loadLobby().catch(() => {
+    lobbyRequested = false;
+  });
+}
 const featured = CERTS.find((c) => c.featured);
 const job = EXPERIENCE[0];
 
@@ -68,6 +79,7 @@ export default function MainMenu() {
       navigate("/browse/profile");
       return;
     }
+    prefetchLobby();
     sound.matchFound();
     setQueueing(true);
     setTimeout(() => navigate("/play"), MATCH_FOUND_MS);
@@ -87,7 +99,7 @@ export default function MainMenu() {
 
       <div className="vl-menu__agent" ref={portrait}>
         <div className="vl-menu__agent-glow" />
-        <img src="/profile.jpeg" alt={PROFILE.name} />
+        <img src="/profile.webp" alt={PROFILE.name} />
       </div>
 
       <header className="vl-menu__top">
@@ -119,7 +131,7 @@ export default function MainMenu() {
             <small>Solved</small>
           </div>
           <div className="vl-menu__card">
-            <img className="vl-menu__avatar" src="/profile.jpeg" alt="" />
+            <img className="vl-menu__avatar" src="/profile.webp" alt="" />
             <div>
               <b>Shivam Modi</b>
               <small>{job ? `${job.role} · ${job.company}` : "#DEV"}</small>
@@ -139,7 +151,15 @@ export default function MainMenu() {
         </h1>
 
         <div className="vl-menu__nav">
-          <button className="vl-play" onClick={play} onMouseEnter={hover}>
+          <button
+            className="vl-play"
+            onClick={play}
+            onMouseEnter={() => {
+              hover();
+              prefetchLobby();
+            }}
+            onFocus={prefetchLobby}
+          >
             <span>{touchOnly ? "Explore" : "Play"}</span>
             <small>{touchOnly ? "Open the portfolio" : "Enter the 3D lobby"}</small>
           </button>

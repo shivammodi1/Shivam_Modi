@@ -330,7 +330,7 @@ function Trophies() {
 }
 
 function Hologram() {
-  const portrait = useLoader(THREE.TextureLoader, "/profile.jpeg");
+  const portrait = useLoader(THREE.TextureLoader, "/profile.webp");
   const tag = useMemo(() => labelTexture({ title: PROFILE.name, kicker: `Agent · ${PROFILE.agentClass}`, subtitle: `${PROFILE.role} · press E`, accent: T().alt, width: 1024, height: 256, align: "center" }), []);
   const glow = useMemo(() => radialTexture("rgba(60,242,196,0.6)"), []);
   const spin = useRef<THREE.Group>(null);
