@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
+import { useDisposable } from "./disposable";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { radialTexture } from "./textures";
@@ -11,8 +12,8 @@ const TRACER_LIFE = 0.07;
 const SPARK_LIFE = 0.09;
 
 export function Effects() {
-  const decalTex = useMemo(() => radialTexture("rgba(10,10,10,0.95)"), []);
-  const sparkTex = useMemo(() => radialTexture("rgba(255,170,70,0.9)"), []);
+  const decalTex = useDisposable(() => radialTexture("rgba(10,10,10,0.95)"), []);
+  const sparkTex = useDisposable(() => radialTexture("rgba(255,170,70,0.9)"), []);
   const decals = useRef<THREE.Mesh[]>([]);
   const sparks = useRef<THREE.Mesh[]>([]);
   const tracers = useRef<THREE.Mesh[]>([]);

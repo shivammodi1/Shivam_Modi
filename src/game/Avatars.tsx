@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
+import { useDisposable } from "./disposable";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { netEvents, remotes, useNet, type RemotePlayer } from "./net";
@@ -64,19 +65,10 @@ function Avatar({ player }: { player: RemotePlayer }) {
   const head = useRef<THREE.Group>(null);
   // `player` is mutated in place by net.ts; reading name/colour at render picks up profile changes.
   const { name, color } = player;
-  const plate = useMemo(() => nameplate(name, color), [name, color]);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: player.color, roughness: 0.45, metalness: 0.2 }), [player.color]);
-  const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: "#1b232c", roughness: 0.6 }), []);
-  const glow = useMemo(() => new THREE.MeshStandardMaterial({ color: player.color, emissive: player.color, emissiveIntensity: 2 }), [player.color]);
-
-  useEffect(
-    () => () => {
-      plate.dispose();
-      mat.dispose();
-      glow.dispose();
-    },
-    [plate, mat, glow],
-  );
+  const plate = useDisposable(() => nameplate(name, color), [name, color]);
+  const mat = useDisposable(() => new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.2 }), [color]);
+  const dark = useDisposable(() => new THREE.MeshStandardMaterial({ color: "#1b232c", roughness: 0.6 }), []);
+  const glow = useDisposable(() => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2 }), [color]);
 
   useFrame((_, dt) => {
     const r = root.current;

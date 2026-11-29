@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef } from "react";
+import { useDisposable } from "./disposable";
+import { dark, metal, polymer } from "./gunMaterials";
 import * as THREE from "three";
 import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { COLORS, radialTexture } from "./textures";
 import { runtime } from "./store";
 import { useAgentTheme } from "./theme";
 
-const metal = new THREE.MeshStandardMaterial({ color: "#232a32", metalness: 0.7, roughness: 0.38 });
-const polymer = new THREE.MeshStandardMaterial({ color: "#3d444c", metalness: 0.25, roughness: 0.55 });
-const dark = new THREE.MeshStandardMaterial({ color: "#11161c", metalness: 0.4, roughness: 0.55 });
+
 
 /** Box-built rifle, pointing down -z. Used for the viewmodel and the arsenal racks. */
 export function GunModel({ accent = COLORS.red, muzzleRef }: { accent?: string; muzzleRef?: React.Ref<THREE.Object3D> }) {
-  const accentMat = useMemo(() => new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.4 }), [accent]);
+  const accentMat = useDisposable(() => new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.4 }), [accent]);
   return (
     <group>
       <mesh material={polymer} position={[0, 0, 0]}>
@@ -66,7 +66,7 @@ export function Viewmodel() {
   const muzzle = useRef<THREE.Object3D>(null);
   const flash = useRef<THREE.Mesh>(null);
   const flashLight = useRef<THREE.PointLight>(null);
-  const flashTex = useMemo(() => radialTexture("rgba(255,190,90,0.9)"), []);
+  const flashTex = useDisposable(() => radialTexture("rgba(255,190,90,0.9)"), []);
   const { camera } = useThree();
   const theme = useAgentTheme();
 

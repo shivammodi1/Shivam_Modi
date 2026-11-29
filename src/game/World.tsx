@@ -14,8 +14,9 @@ import {
   TROPHY_X,
   TROPHY_Z,
 } from "./layout";
-import { COLORS, floorTexture, labelTexture, radialTexture, statBoardTexture, wallTexture } from "./textures";
-import { getAgentTheme as T } from "./theme";
+import { COLORS, floorTexture, labelTexture, radialTexture, statBoardTexture, wallTexture, withAlpha } from "./textures";
+import { useAgentTheme } from "./theme";
+import { disposeEach, useDisposable } from "./disposable";
 import { useCodingStats } from "./stats";
 import { game, pushKill, runtime, type BotHandle } from "./store";
 import { sound } from "./sound";
@@ -75,13 +76,14 @@ class Safe extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 function Lights() {
+  const theme = useAgentTheme();
   return (
     <>
       <ambientLight intensity={0.8} />
       <hemisphereLight args={["#dfe6ee", "#2a3644", 1.2]} />
       <directionalLight position={[6, 14, 8]} intensity={1.1} />
-      <pointLight position={[0, 6, -15]} color={T().accent} intensity={60} distance={22} decay={1.6} />
-      <pointLight position={[HOLOGRAM.x, 3, HOLOGRAM.z]} color={T().alt} intensity={35} distance={12} decay={1.6} />
+      <pointLight position={[0, 6, -15]} color={theme.accent} intensity={60} distance={22} decay={1.6} />
+      <pointLight position={[HOLOGRAM.x, 3, HOLOGRAM.z]} color={theme.alt} intensity={35} distance={12} decay={1.6} />
       <pointLight position={[18, 5, 0]} color={COLORS.gold} intensity={30} distance={16} decay={1.6} />
       <pointLight position={[-18, 5, 0]} color="#9fb4ff" intensity={25} distance={16} decay={1.6} />
       <pointLight position={[0, 6, 12]} color="#ffffff" intensity={25} distance={18} decay={1.6} />
@@ -90,18 +92,23 @@ function Lights() {
 }
 
 function Room() {
-  const floor = useMemo(floorTexture, []);
-  const walls = useMemo(() => {
-    const longT = wallTexture();
-    longT.repeat.set(ROOM.halfX / 4, 1);
-    const shortT = wallTexture();
-    shortT.repeat.set(ROOM.halfZ / 4, 1);
-    return { longT, shortT };
-  }, []);
-  const spawnSign = useMemo(() => labelTexture({ title: "SM-HQ // Range", kicker: "Lobby", subtitle: "WASD move · Shift walk · Space jump · Click fire · R reload · E interact", width: 1600, height: 256 }), []);
+  const theme = useAgentTheme();
+  const floor = useDisposable(floorTexture, []);
+  const walls = useDisposable(
+    () => {
+      const longT = wallTexture();
+      longT.repeat.set(ROOM.halfX / 4, 1);
+      const shortT = wallTexture();
+      shortT.repeat.set(ROOM.halfZ / 4, 1);
+      return { longT, shortT };
+    },
+    [],
+    (w) => disposeEach([w.longT, w.shortT]),
+  );
+  const spawnSign = useDisposable(() => labelTexture({ title: "SM-HQ // Range", kicker: "Lobby", subtitle: "WASD move · Shift walk · Space jump · Click fire · R reload · E interact", width: 1600, height: 256 }), []);
   const { halfX, halfZ, height } = ROOM;
-  const stripMat = useMemo(() => new THREE.MeshStandardMaterial({ color: T().accent, emissive: T().accent, emissiveIntensity: 2.2 }), []);
-  const lightMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#fff", emissive: "#e9f3ff", emissiveIntensity: 1.6 }), []);
+  const stripMat = useDisposable(() => new THREE.MeshStandardMaterial({ color: theme.accent, emissive: theme.accent, emissiveIntensity: 2.2 }), [theme.accent]);
+  const lightMat = useDisposable(() => new THREE.MeshStandardMaterial({ color: "#fff", emissive: "#e9f3ff", emissiveIntensity: 1.6 }), []);
 
   return (
     <group>
@@ -172,17 +179,17 @@ function Room() {
       {/* range floor markings */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.012, BOT_ROW_Z + 3.4]} userData={{ surface: "floor" }}>
         <planeGeometry args={[30, 0.18]} />
-        <meshBasicMaterial color={T().accent} />
+        <meshBasicMaterial color={theme.accent} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.012, BOT_ROW_Z - 3.2]} userData={{ surface: "floor" }}>
         <planeGeometry args={[30, 0.18]} />
-        <meshBasicMaterial color={T().accent} />
+        <meshBasicMaterial color={theme.accent} />
       </mesh>
 
       {/* spawn pad + sign on the front wall */}
       <mesh rotation-x={-Math.PI / 2} position={[SPAWN.x, 0.011, SPAWN.z]} userData={{ surface: "floor" }}>
         <ringGeometry args={[1.4, 1.6, 6]} />
-        <meshBasicMaterial color={T().alt} />
+        <meshBasicMaterial color={theme.alt} />
       </mesh>
       <mesh position={[0, 4.4, halfZ - 0.03]} rotation-y={Math.PI} userData={{ noDecal: true }}>
         <planeGeometry args={[12, 1.92]} />
@@ -193,11 +200,13 @@ function Room() {
 }
 
 function Gallery() {
+  const theme = useAgentTheme();
   const textures = useLoader(THREE.TextureLoader, PROJECTS.map((p) => p.image));
-  const sign = useMemo(() => labelTexture({ title: "Projects", kicker: "Gallery", subtitle: "Aim at a frame · press E", accent: T().accent }), []);
-  const plaques = useMemo(
-    () => PROJECTS.map((p) => labelTexture({ title: p.title, subtitle: p.category, width: 768, height: 192, accent: T().accent })),
-    [],
+  const sign = useDisposable(() => labelTexture({ title: "Projects", kicker: "Gallery", subtitle: "Aim at a frame · press E", accent: theme.accent }), [theme.accent]);
+  const plaques = useDisposable(
+    () => PROJECTS.map((p) => labelTexture({ title: p.title, subtitle: p.category, width: 768, height: 192, accent: theme.accent })),
+    [theme.accent],
+    disposeEach,
   );
   useMemo(() => textures.forEach((t) => (t.colorSpace = THREE.SRGBColorSpace)), [textures]);
 
@@ -222,7 +231,7 @@ function Gallery() {
             </mesh>
             <mesh position={[-1.8, 3.4, 0.04]}>
               <boxGeometry args={[0.05, 2.25, 0.04]} />
-              <meshStandardMaterial color={T().accent} emissive={T().accent} emissiveIntensity={2} />
+              <meshStandardMaterial color={theme.accent} emissive={theme.accent} emissiveIntensity={2} />
             </mesh>
             <mesh position={[0, 1.95, 0.03]} userData={{ noDecal: true, ...interact("projects", p.title, i) }}>
               <planeGeometry args={[2.4, 0.6]} />
@@ -247,10 +256,12 @@ function Gallery() {
 }
 
 function Arsenal() {
-  const sign = useMemo(() => labelTexture({ title: "Arsenal", kicker: "Skills loadout", subtitle: "Aim at a weapon · press E", accent: "#7f9cff" }), []);
-  const plates = useMemo(
+  const theme = useAgentTheme();
+  const sign = useDisposable(() => labelTexture({ title: "Arsenal", kicker: "Skills loadout", subtitle: "Aim at a weapon · press E", accent: "#7f9cff" }), []);
+  const plates = useDisposable(
     () => SKILL_LOADOUT.map((s) => labelTexture({ title: s.weapon, kicker: s.title, subtitle: s.skills.slice(0, 4).join(" · "), width: 768, height: 256, accent: "#7f9cff" })),
     [],
+    disposeEach,
   );
   const x = -ROOM.halfX + 0.1;
   return (
@@ -277,7 +288,7 @@ function Arsenal() {
               <meshBasicMaterial map={plates[i]} toneMapped={false} />
             </mesh>
             <group position={[-ROOM.halfX + 0.55, 1.22, z]} rotation-y={Math.PI / 2} scale={2.4} userData={interact("arsenal", `${s.weapon} · ${s.title}`, i)}>
-              <GunModel accent={i % 2 ? T().alt : T().accent} />
+              <GunModel accent={i % 2 ? theme.alt : theme.accent} />
             </group>
           </group>
         );
@@ -287,10 +298,12 @@ function Arsenal() {
 }
 
 function Trophies() {
-  const sign = useMemo(() => labelTexture({ title: "Trophies", kicker: "Certificates", subtitle: "Aim at a trophy · press E", accent: COLORS.gold }), []);
-  const plates = useMemo(
+  const theme = useAgentTheme();
+  const sign = useDisposable(() => labelTexture({ title: "Trophies", kicker: "Certificates", subtitle: "Aim at a trophy · press E", accent: COLORS.gold }), []);
+  const plates = useDisposable(
     () => CERTS.map((c) => labelTexture({ title: c.badge, kicker: c.date, subtitle: c.title, width: 1024, height: 256, accent: COLORS.gold })),
     [],
+    disposeEach,
   );
   const spinners = useRef<THREE.Mesh[]>([]);
   useFrame((_, dt) => spinners.current.forEach((m, i) => m && (m.rotation.y += dt * (0.8 + i * 0.1))));
@@ -304,7 +317,7 @@ function Trophies() {
       </mesh>
       {CERTS.map((c, i) => {
         const z = TROPHY_Z[i];
-        const color = c.featured ? COLORS.gold : i % 2 ? T().alt : T().accent;
+        const color = c.featured ? COLORS.gold : i % 2 ? theme.alt : theme.accent;
         return (
           <group key={c.title}>
             <mesh position={[x, 3.6, z]} rotation-y={-Math.PI / 2} userData={{ noDecal: true, ...interact("trophies", c.title, i) }}>
@@ -336,9 +349,10 @@ function Trophies() {
 }
 
 function Hologram() {
+  const theme = useAgentTheme();
   const portrait = useLoader(THREE.TextureLoader, "/profile.webp");
-  const tag = useMemo(() => labelTexture({ title: PROFILE.name, kicker: `Agent · ${PROFILE.agentClass}`, subtitle: `${PROFILE.role} · press E`, accent: T().alt, width: 1024, height: 256, align: "center" }), []);
-  const glow = useMemo(() => radialTexture("rgba(60,242,196,0.6)"), []);
+  const tag = useDisposable(() => labelTexture({ title: PROFILE.name, kicker: `Agent · ${PROFILE.agentClass}`, subtitle: `${PROFILE.role} · press E`, accent: theme.alt, width: 1024, height: 256, align: "center" }), [theme.alt]);
+  const glow = useDisposable(() => radialTexture(withAlpha(theme.alt, 0.6)), [theme.alt]);
   const spin = useRef<THREE.Group>(null);
   const face = useRef<THREE.Group>(null);
   const { camera } = useThree();
@@ -361,7 +375,7 @@ function Hologram() {
       </mesh>
       <mesh position-y={0.31} rotation-x={-Math.PI / 2}>
         <ringGeometry args={[1.8, 2.1, 6]} />
-        <meshBasicMaterial color={T().alt} />
+        <meshBasicMaterial color={theme.alt} />
       </mesh>
       <mesh position-y={0.32} rotation-x={-Math.PI / 2}>
         <circleGeometry args={[2.2, 32]} />
@@ -370,7 +384,7 @@ function Hologram() {
       <group ref={spin}>
         <mesh position-y={3.1}>
           <icosahedronGeometry args={[1.7, 1]} />
-          <meshBasicMaterial color={T().alt} wireframe transparent opacity={0.35} />
+          <meshBasicMaterial color={theme.alt} wireframe transparent opacity={0.35} />
         </mesh>
       </group>
       <group ref={face}>
@@ -393,9 +407,10 @@ function Hologram() {
 }
 
 function Terminal() {
-  const screen = useMemo(
-    () => labelTexture({ title: "Comms", kicker: "Contact terminal", subtitle: "Email · Phone · Socials · Resume", accent: T().alt, width: 1024, height: 576 }),
-    [],
+  const theme = useAgentTheme();
+  const screen = useDisposable(
+    () => labelTexture({ title: "Comms", kicker: "Contact terminal", subtitle: "Email · Phone · Socials · Resume", accent: theme.alt, width: 1024, height: 576 }),
+    [theme.alt],
   );
   const scr = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(({ clock }) => {
@@ -409,7 +424,7 @@ function Terminal() {
       </mesh>
       <mesh position={[0, 1.02, 0.5]}>
         <boxGeometry args={[2.4, 0.04, 0.04]} />
-        <meshStandardMaterial color={T().alt} emissive={T().alt} emissiveIntensity={2} />
+        <meshStandardMaterial color={theme.alt} emissive={theme.alt} emissiveIntensity={2} />
       </mesh>
       <mesh position={[0, 1.85, -0.2]} rotation-x={-0.12} userData={interact("comms", "Comms · contact & resume")}>
         <boxGeometry args={[2.1, 1.3, 0.1]} />
@@ -424,8 +439,8 @@ function Terminal() {
 }
 
 function Crates() {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#3a4651", roughness: 0.7, metalness: 0.2 }), []);
-  const band = useMemo(() => new THREE.MeshStandardMaterial({ color: "#f2b632", roughness: 0.6 }), []);
+  const mat = useDisposable(() => new THREE.MeshStandardMaterial({ color: "#3a4651", roughness: 0.7, metalness: 0.2 }), []);
+  const band = useDisposable(() => new THREE.MeshStandardMaterial({ color: "#f2b632", roughness: 0.6 }), []);
   return (
     <group>
       {CRATES.map((c, i) => (
@@ -446,13 +461,14 @@ function Crates() {
 const FRONT_Z = ROOM.halfZ - 0.12;
 
 function CareerBoard() {
+  const theme = useAgentTheme();
   const job = EXPERIENCE[0];
-  const tex = useMemo(
+  const tex = useDisposable(
     () =>
       statBoardTexture({
         title: job ? `${job.role} · ${job.company}` : "Career",
         kicker: "Career · active mission",
-        accent: T().accent,
+        accent: theme.accent,
         stats: job
           ? [
               { value: formatTenure(job.start, job.end).split(" · ")[1], label: "on the job" },
@@ -462,9 +478,8 @@ function CareerBoard() {
           : [],
         footer: "Press E to open the mission briefing",
       }),
-    [job],
+    [job, theme.accent],
   );
-  useEffect(() => () => tex.dispose(), [tex]);
   return (
     <mesh position={[13, 3.4, FRONT_Z]} rotation-y={Math.PI} userData={{ noDecal: true, ...interact("career", job ? `${job.role} · ${job.company}` : "Career") }}>
       <planeGeometry args={[8, 3.5]} />
@@ -474,13 +489,14 @@ function CareerBoard() {
 }
 
 function RankedBoard() {
+  const theme = useAgentTheme();
   const s = useCodingStats();
-  const tex = useMemo(
+  const tex = useDisposable(
     () =>
       statBoardTexture({
         title: "Ranked",
         kicker: "Coding profiles",
-        accent: T().accent,
+        accent: theme.accent,
         stats: [
           { value: String(s.leetcode.solved), label: "LeetCode" },
           { value: String(s.gfg.solved), label: "GFG" },
@@ -489,9 +505,8 @@ function RankedBoard() {
         ],
         footer: "Problems solved & contributions · press E for the full board",
       }),
-    [s.leetcode.solved, s.gfg.solved, s.codechef.solved, s.github.contributionsLastYear],
+    [s.leetcode.solved, s.gfg.solved, s.codechef.solved, s.github.contributionsLastYear, theme.accent],
   );
-  useEffect(() => () => tex.dispose(), [tex]);
   return (
     <mesh position={[-13, 3.4, FRONT_Z]} rotation-y={Math.PI} userData={{ noDecal: true, ...interact("ranked", "Ranked · coding profiles") }}>
       <planeGeometry args={[8, 3.5]} />
@@ -503,9 +518,10 @@ function RankedBoard() {
 const BOT_RESPAWN_S = 2.2;
 
 function Bot({ id, x, z, speed, amp, phase }: { id: number; x: number; z: number; speed: number; amp: number; phase: number }) {
+  const theme = useAgentTheme();
   const root = useRef<THREE.Group>(null);
   const pivot = useRef<THREE.Group>(null);
-  const bodyMat = useMemo(() => new THREE.MeshStandardMaterial({ color: COLORS.bone, emissive: T().accent, emissiveIntensity: 0, roughness: 0.5 }), []);
+  const bodyMat = useDisposable(() => new THREE.MeshStandardMaterial({ color: COLORS.bone, emissive: theme.accent, emissiveIntensity: 0, roughness: 0.5 }), [theme.accent]);
   const st = useRef({ hp: 100, deadAt: 0, fall: 0, flash: 0 }).current;
 
   const handle = useMemo<BotHandle>(() => {
@@ -564,7 +580,7 @@ function Bot({ id, x, z, speed, amp, phase }: { id: number; x: number; z: number
     <group ref={root} position={[x, 0, z]}>
       <mesh rotation-x={-Math.PI / 2} position-y={0.015}>
         <circleGeometry args={[0.55, 24]} />
-        <meshBasicMaterial color={T().accent} transparent opacity={0.35} />
+        <meshBasicMaterial color={theme.accent} transparent opacity={0.35} />
       </mesh>
       <group ref={pivot}>
         <mesh position-y={0.82} material={bodyMat} userData={{ ...tag, part: "body" }}>

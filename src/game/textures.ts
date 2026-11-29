@@ -9,6 +9,12 @@ export const COLORS = {
   gold: "#f5c451",
 };
 
+/** "#rrggbb" → "rgba(r,g,b,a)" for canvas gradients. */
+export function withAlpha(hex: string, alpha: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
 interface LabelOpts {
   width?: number;
   height?: number;

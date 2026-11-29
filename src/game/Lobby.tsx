@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { World } from "./World";
 import { Player } from "./Player";
 import { Viewmodel } from "./Gun";
+import { disposeGunMaterials } from "./gunMaterials";
 import { Effects } from "./Effects";
 import { Hud, PauseMenu } from "./Hud";
 import { PanelOverlay } from "./Panels";
@@ -51,6 +52,7 @@ export default function Lobby() {
       if (document.pointerLockElement) document.exitPointerLock();
       runtime.canvas = null;
       resetQuality();
+      disposeGunMaterials();
     };
   }, []);
 
@@ -78,8 +80,8 @@ export default function Lobby() {
           <fog attach="fog" args={[theme.bg, 28, 70]} />
           <FrameMonitor />
           <Suspense fallback={null}>
-            {/* Remounting rebuilds the signs and lights in the new theme colours. */}
-            <World key={theme.id} />
+            {/* Recolours in place on theme change; no remount, no texture leak. */}
+            <World />
             <RemotePlayers />
             <Effects />
             <Player />
