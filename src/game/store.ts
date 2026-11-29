@@ -97,6 +97,8 @@ export const runtime = {
   /** Flat list of world meshes for raycasts, collected once the world has mounted. */
   targets: [] as Object3D[],
   muzzle: null as Object3D | null,
+  /** First-person gun scene, drawn by RenderPipeline after a depth clear. */
+  gunScene: null as import("three").Scene | null,
   player: { x: 0, z: 0, yaw: 0 },
   bots: new Map<number, BotHandle>(),
   gun: { kick: 0, reload: -1, flash: 0, bob: 0, moving: 0, swayX: 0, swayY: 0 },

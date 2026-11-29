@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
@@ -16,20 +16,17 @@ import { RemotePlayers } from "./Avatars";
 import { connect, disconnect, getCallsign, updateProfile } from "./net";
 import { getAgentTheme, themeVars, useAgentTheme } from "./theme";
 import { FrameMonitor, PerfOverlay } from "./PerfOverlay";
+import { RenderPipeline } from "./Renderer";
 import { getQuality, resetQuality, targetDpr } from "./quality";
 import "./game.css";
 
 const FONT_WAIT_MS = 2500;
 
-function Ready({ onReady }: { onReady: () => void }) {
-  useEffect(onReady, [onReady]);
-  return null;
-}
-
 export default function Lobby() {
   const [fontsReady, setFontsReady] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const theme = useAgentTheme();
+  const markReady = useCallback(() => setSceneReady(true), []);
 
   useEffect(() => {
     game.reset();
@@ -69,11 +66,11 @@ export default function Lobby() {
         <Canvas
           camera={{ fov: 78, near: 0.05, far: 200 }}
           dpr={targetDpr(getQuality().tier)}
-          gl={{ antialias: true, powerPreference: "high-performance" }}
+          // Anti-aliasing and tone mapping happen in the post-processing chain (RenderPipeline).
+          gl={{ antialias: false, stencil: false, powerPreference: "high-performance" }}
           onCreated={({ gl }) => {
             runtime.canvas = gl.domElement;
-            gl.toneMapping = THREE.ACESFilmicToneMapping;
-            gl.toneMappingExposure = 1.05;
+            gl.toneMapping = THREE.NoToneMapping;
           }}
         >
           <color attach="background" args={[theme.bg]} />
@@ -86,7 +83,7 @@ export default function Lobby() {
             <Effects />
             <Player />
             <Viewmodel />
-            <Ready onReady={() => setSceneReady(true)} />
+            <RenderPipeline onReady={markReady} />
           </Suspense>
         </Canvas>
       )}

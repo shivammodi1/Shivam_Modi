@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useDisposable } from "./disposable";
 import { dark, metal, polymer } from "./gunMaterials";
 import * as THREE from "three";
@@ -56,8 +56,8 @@ const BASE = new THREE.Vector3(0.19, -0.18, -0.52);
 const VIEWMODEL_SCALE = 0.5;
 
 /**
- * First-person weapon. It lives in its own scene drawn after the world with the depth buffer cleared,
- * so it never sinks into walls. This also takes over R3F's render loop (priority 1).
+ * First-person weapon. It lives in its own scene, which RenderPipeline draws after the world with the
+ * depth buffer cleared, so it never sinks into walls.
  */
 export function Viewmodel() {
   const gunScene = useMemo(() => new THREE.Scene(), []);
@@ -77,7 +77,15 @@ export function Viewmodel() {
     };
   }, []);
 
-  useFrame(({ gl, scene }, rawDt) => {
+  // Layout effect: RenderPipeline reads this in its own (passive) effect.
+  useLayoutEffect(() => {
+    runtime.gunScene = gunScene;
+    return () => {
+      runtime.gunScene = null;
+    };
+  }, [gunScene]);
+
+  useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const g = runtime.gun;
     g.kick = Math.max(0, g.kick - dt * 11);
@@ -103,13 +111,7 @@ export function Viewmodel() {
       flash.current.rotation.z = Math.random() * Math.PI;
     }
     if (flashLight.current) flashLight.current.intensity = g.flash * 6;
-
-    gl.autoClear = false;
-    gl.clear();
-    gl.render(scene, camera);
-    gl.clearDepth();
-    gl.render(gunScene, camera);
-  }, 1);
+  });
 
   return createPortal(
     <>
@@ -119,7 +121,7 @@ export function Viewmodel() {
       <group ref={rig}>
         <group ref={holder} scale={VIEWMODEL_SCALE}>
           <GunModel accent={theme.accent} muzzleRef={muzzle} />
-          <mesh ref={flash} position={[0, 0.012, -0.66]}>
+          <mesh ref={flash} position={[0, 0.012, -0.66]} visible={false} userData={{ warm: true }}>
             <planeGeometry args={[1, 1]} />
             <meshBasicMaterial map={flashTex} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
           </mesh>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { getQuality, reportFrame, targetDpr, useQuality } from "./quality";
-import { runtime } from "./store";
+import { game, runtime } from "./store";
 
 const SAMPLE_S = 0.5;
 
@@ -19,7 +19,8 @@ export function FrameMonitor() {
 
   useFrame((_, dt) => {
     const ms = dt * 1000;
-    reportFrame(ms, performance.now() / 1000);
+    // A frozen scene (panel open) costs nothing, so it says nothing about the tier.
+    if (!game.get().panel) reportFrame(ms, performance.now() / 1000);
     acc.frames++;
     acc.ms += ms;
     acc.since += dt;

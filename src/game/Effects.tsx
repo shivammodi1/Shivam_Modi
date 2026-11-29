@@ -77,19 +77,19 @@ export function Effects() {
   return (
     <group>
       {Array.from({ length: DECALS }, (_, i) => (
-        <mesh key={`d${i}`} ref={(m) => (decals.current[i] = m)} visible={false} raycast={() => null}>
+        <mesh key={`d${i}`} ref={(m) => (decals.current[i] = m)} visible={false} raycast={() => null} userData={{ warm: true }}>
           <planeGeometry args={[0.09, 0.09]} />
           <meshBasicMaterial map={decalTex} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-4} />
         </mesh>
       ))}
       {Array.from({ length: SPARKS }, (_, i) => (
-        <mesh key={`s${i}`} ref={(m) => (sparks.current[i] = m)} visible={false} raycast={() => null}>
+        <mesh key={`s${i}`} ref={(m) => (sparks.current[i] = m)} visible={false} raycast={() => null} userData={{ warm: true }}>
           <planeGeometry args={[1, 1]} />
           <meshBasicMaterial map={sparkTex} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
       ))}
       {Array.from({ length: TRACERS }, (_, i) => (
-        <mesh key={`t${i}`} ref={(m) => (tracers.current[i] = m)} visible={false} raycast={() => null}>
+        <mesh key={`t${i}`} ref={(m) => (tracers.current[i] = m)} visible={false} raycast={() => null} userData={{ warm: true }}>
           <boxGeometry args={[0.012, 0.012, 1]} />
           <meshBasicMaterial color="#ffe3a8" transparent opacity={0.75} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
