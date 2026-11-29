@@ -1028,6 +1028,9 @@
   inset: 0;
   z-index: 30;
   display: grid;
+  /* A definite row height, so the panel's max-height: 100% actually caps it at the screen. With an
+     auto row it resolved against the content, the panel grew off-screen and nothing could scroll. */
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   padding: 3vh 3vw;
   background: color-mix(in srgb, var(--ink) 70%, transparent);
@@ -1089,6 +1092,8 @@
   color: var(--accent) !important;
 }
 .vl-panel__body {
+  /* Let the body shrink below its content inside the capped panel, so overflow-y can scroll. */
+  min-height: 0;
   padding: 28px 34px 34px;
   overflow-y: auto;
   animation: vl-fade 0.25s both;
