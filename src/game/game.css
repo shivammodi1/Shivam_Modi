@@ -2033,6 +2033,29 @@
   animation: vl-in-right 0.6s calc(0.85s + var(--i, 0) * 90ms) cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* Short laptop screens (1366x768, 1280x720): the name, Play and nav were taller than the space under the
+   top bar and slid beneath it. Size them from the viewport height and centre in the area below the bar. */
+@media (max-height: 860px) and (min-width: 721px) {
+  .vl-menu__main {
+    top: calc(50% + 34px);
+  }
+  .vl-menu__name {
+    margin-bottom: 18px;
+    font-size: clamp(64px, 15.5vh, 140px);
+  }
+  .vl-play {
+    margin-bottom: 8px;
+    padding: 10px 24px 9px;
+  }
+  .vl-play span {
+    font-size: clamp(40px, 6vh, 58px);
+  }
+  .vl-menu__item {
+    padding: 3px 0 3px 18px;
+    font-size: clamp(24px, 3.6vh, 32px);
+  }
+}
+
 /* match found: an accent sweep through the band and a countdown to the lobby */
 .vl-matchfound__band {
   position: relative;

@@ -8,6 +8,7 @@ import {
   EffectComposer,
   type Effect,
   EffectPass,
+  FXAAEffect,
   NoiseEffect,
   RenderPass,
   SMAAEffect,
@@ -59,15 +60,20 @@ export function RenderPipeline({ onReady, onMounted }: { onReady: () => void; on
     // Neutral keeps signage and screenshots true to colour while rolling off highlights.
     graded.push(new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }));
     graded.push(new VignetteEffect({ darkness: 0.45, offset: 0.3 }));
-    c.addPass(new EffectPass(camera, ...graded));
 
-    const finish: Effect[] = [new SMAAEffect()];
-    if (t.grain) {
-      const noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: true });
-      noise.blendMode.opacity.value = 0.06;
-      finish.push(noise);
+    if (tier === "low") {
+      // One merged pass with FXAA: the cheapest chain, for the weakest GPUs.
+      c.addPass(new EffectPass(camera, ...graded, new FXAAEffect()));
+    } else {
+      c.addPass(new EffectPass(camera, ...graded));
+      const finish: Effect[] = [new SMAAEffect()];
+      if (t.grain) {
+        const noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: true });
+        noise.blendMode.opacity.value = 0.06;
+        finish.push(noise);
+      }
+      c.addPass(new EffectPass(camera, ...finish));
     }
-    c.addPass(new EffectPass(camera, ...finish));
 
     c.setSize(size.width, size.height);
     composer.current = c;

@@ -83,6 +83,11 @@ export const game = {
     clearTimeout(panelTimer);
     feedTimers.forEach(clearTimeout);
     feedTimers.clear();
+    // A new visit to the lobby starts with the gun idle and the head still, whatever was happening on leaving.
+    runtime.weapon = new WeaponAnimator();
+    runtime.cameraFeel = new CameraFeel();
+    runtime.look.dx = 0;
+    runtime.look.dy = 0;
     state = initialState();
     listeners.forEach((l) => l());
   },

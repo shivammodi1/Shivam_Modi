@@ -17,3 +17,14 @@ export function prefersReducedMotion() {
   });
   return reduced;
 }
+
+/** Whether this browser can create a WebGL context (it can be off by policy, or unsupported). */
+export function webglAvailable(doc: Document | undefined = typeof document === "undefined" ? undefined : document) {
+  if (!doc) return false;
+  try {
+    const c = doc.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
