@@ -245,3 +245,190 @@ export function statBoardTexture({
   tex.anisotropy = 4;
   return tex;
 }
+
+// --- procedural surface detail (normal + roughness maps), generated once behind the loading screen
+
+/** Tileable value noise in [0,1]: `cells` lattice points per side, smoothstep-interpolated. */
+function valueNoise(size: number, cells: number, rand: () => number) {
+  const lattice = new Float32Array(cells * cells);
+  for (let i = 0; i < lattice.length; i++) lattice[i] = rand();
+  const out = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    const fy = (y / size) * cells;
+    const y0 = Math.floor(fy);
+    const ty = fy - y0;
+    const sy = ty * ty * (3 - 2 * ty);
+    const r0 = (y0 % cells) * cells;
+    const r1 = ((y0 + 1) % cells) * cells;
+    for (let x = 0; x < size; x++) {
+      const fx = (x / size) * cells;
+      const x0 = Math.floor(fx);
+      const tx = fx - x0;
+      const sx = tx * tx * (3 - 2 * tx);
+      const c0 = x0 % cells;
+      const c1 = (x0 + 1) % cells;
+      const a = lattice[r0 + c0] + (lattice[r0 + c1] - lattice[r0 + c0]) * sx;
+      const b = lattice[r1 + c0] + (lattice[r1 + c1] - lattice[r1 + c0]) * sx;
+      out[y * size + x] = a + (b - a) * sy;
+    }
+  }
+  return out;
+}
+
+/** Fractal noise: octaves of value noise, each twice as fine and half as strong. */
+function fbm(size: number, baseCells: number, octaves: number, seed: number) {
+  let s = seed;
+  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const out = new Float32Array(size * size);
+  let amp = 1;
+  let total = 0;
+  for (let o = 0; o < octaves; o++) {
+    const n = valueNoise(size, baseCells << o, rand);
+    for (let i = 0; i < out.length; i++) out[i] += n[i] * amp;
+    total += amp;
+    amp *= 0.5;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= total;
+  return out;
+}
+
+function dataTexture(size: number, fill: (data: Uint8ClampedArray) => void, srgb: boolean) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d")!;
+  const img = g.createImageData(size, size);
+  fill(img.data);
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/** Tangent-space normal map from a wrapped height field (Sobel). */
+function normalFromHeight(h: Float32Array, size: number, strength: number) {
+  return dataTexture(
+    size,
+    (d) => {
+      const at = (x: number, y: number) => h[((y + size) % size) * size + ((x + size) % size)];
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const dx = at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1);
+          const dy = at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1);
+          let nx = -dx * strength;
+          let ny = dy * strength;
+          let nz = 1;
+          const len = Math.hypot(nx, ny, nz);
+          nx /= len;
+          ny /= len;
+          nz /= len;
+          const i = (y * size + x) * 4;
+          d[i] = (nx * 0.5 + 0.5) * 255;
+          d[i + 1] = (ny * 0.5 + 0.5) * 255;
+          d[i + 2] = (nz * 0.5 + 0.5) * 255;
+          d[i + 3] = 255;
+        }
+      }
+    },
+    false,
+  );
+}
+
+/** Roughness lives in the green channel for three.js. */
+function roughnessFrom(values: Float32Array, size: number) {
+  return dataTexture(
+    size,
+    (d) => {
+      for (let i = 0; i < values.length; i++) {
+        const v = Math.max(0, Math.min(1, values[i])) * 255;
+        d[i * 4] = v;
+        d[i * 4 + 1] = v;
+        d[i * 4 + 2] = v;
+        d[i * 4 + 3] = 255;
+      }
+    },
+    false,
+  );
+}
+
+/** Carves a groove of `width` px along every tile edge and the half lines, like poured slab joints. */
+function carveGrid(h: Float32Array, size: number, lines: number[], width: number, depth: number) {
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let d = Infinity;
+      for (const l of lines) d = Math.min(d, Math.abs(x - l), Math.abs(y - l), Math.abs(size - x - l), Math.abs(size - y - l));
+      if (d < width) h[y * size + x] -= depth * (1 - d / width);
+    }
+  }
+}
+
+/** Polished concrete: colour with soft blotches, a fine normal map with slab joints, patchy gloss. */
+export function concreteMaps() {
+  const size = 512;
+  const height = fbm(size, 8, 5, 11);
+  carveGrid(height, size, [0, size / 2], 3, 0.35);
+  const blotch = fbm(size, 4, 3, 29);
+  const gloss = fbm(size, 6, 4, 47);
+
+  const map = floorTexture();
+  const g = (map.image as HTMLCanvasElement).getContext("2d")!;
+  const img = g.getImageData(0, 0, size, size);
+  for (let i = 0; i < blotch.length; i++) {
+    const k = 0.86 + blotch[i] * 0.28;
+    img.data[i * 4] *= k;
+    img.data[i * 4 + 1] *= k;
+    img.data[i * 4 + 2] *= k;
+  }
+  g.putImageData(img, 0, 0);
+  map.needsUpdate = true;
+
+  const rough = new Float32Array(size * size);
+  for (let i = 0; i < rough.length; i++) rough[i] = 0.32 + gloss[i] * 0.6;
+  const normalMap = normalFromHeight(height, size, 2.2);
+  const roughnessMap = roughnessFrom(rough, size);
+  normalMap.repeat.copy(map.repeat);
+  roughnessMap.repeat.copy(map.repeat);
+  return { map, normalMap, roughnessMap };
+}
+
+/** Wall panels: seams and a mid rail in the normal map, satin lower band, grime in the roughness. */
+export function panelMaps() {
+  const size = 512;
+  const height = fbm(size, 16, 3, 71);
+  for (let i = 0; i < height.length; i++) height[i] *= 0.25;
+  carveGrid(height, size, [0], 4, 0.6);
+  const rail = Math.round(size * 0.62);
+  for (let y = rail - 4; y <= rail + 4; y++) for (let x = 0; x < size; x++) height[y * size + x] -= 0.5 * (1 - Math.abs(y - rail) / 5);
+
+  const grime = fbm(size, 8, 4, 83);
+  const rough = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    const lower = y > rail;
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      rough[i] = (lower ? 0.5 : 0.78) + grime[i] * 0.2;
+    }
+  }
+  return { normalMap: normalFromHeight(height, size, 1.6), roughnessMap: roughnessFrom(rough, size) };
+}
+
+let shadowTex: THREE.Texture | null = null;
+
+/** Soft dark disc shared by every contact shadow. */
+export function contactShadowTexture() {
+  if (!shadowTex) {
+    const s = 64;
+    const c = document.createElement("canvas");
+    c.width = c.height = s;
+    const g = c.getContext("2d")!;
+    const grad = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    grad.addColorStop(0, "rgba(0,0,0,1)");
+    grad.addColorStop(0.45, "rgba(0,0,0,0.55)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, s, s);
+    shadowTex = new THREE.CanvasTexture(c);
+  }
+  return shadowTex;
+}

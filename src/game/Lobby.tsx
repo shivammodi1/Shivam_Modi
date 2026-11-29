@@ -17,6 +17,8 @@ import { connect, disconnect, getCallsign, updateProfile } from "./net";
 import { getAgentTheme, themeVars, useAgentTheme } from "./theme";
 import { FrameMonitor, PerfOverlay } from "./PerfOverlay";
 import { RenderPipeline } from "./Renderer";
+import { SceneEnvironment } from "./environment";
+import { Atmosphere } from "./Atmosphere";
 import { getQuality, resetQuality, targetDpr } from "./quality";
 import "./game.css";
 
@@ -78,7 +80,9 @@ export default function Lobby() {
           <FrameMonitor />
           <Suspense fallback={null}>
             {/* Recolours in place on theme change; no remount, no texture leak. */}
+            <SceneEnvironment />
             <World />
+            <Atmosphere />
             <RemotePlayers />
             <Effects />
             <Player />

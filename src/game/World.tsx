@@ -14,7 +14,8 @@ import {
   TROPHY_X,
   TROPHY_Z,
 } from "./layout";
-import { COLORS, floorTexture, labelTexture, radialTexture, statBoardTexture, wallTexture, withAlpha } from "./textures";
+import { COLORS, concreteMaps, labelTexture, panelMaps, radialTexture, statBoardTexture, wallTexture, withAlpha } from "./textures";
+import { ContactShadow } from "./Atmosphere";
 import { useAgentTheme } from "./theme";
 import { disposeEach, useDisposable } from "./disposable";
 import { useCodingStats } from "./stats";
@@ -79,8 +80,9 @@ function Lights() {
   const theme = useAgentTheme();
   return (
     <>
-      <ambientLight intensity={0.8} />
-      <hemisphereLight args={["#dfe6ee", "#2a3644", 1.2]} />
+      {/* The environment map now supplies soft fill, so the flat ambient terms come down. */}
+      <ambientLight intensity={0.35} />
+      <hemisphereLight args={["#dfe6ee", "#2a3644", 0.7]} />
       <directionalLight position={[6, 14, 8]} intensity={1.1} />
       <pointLight position={[0, 6, -15]} color={theme.accent} intensity={60} distance={22} decay={1.6} />
       <pointLight position={[HOLOGRAM.x, 3, HOLOGRAM.z]} color={theme.alt} intensity={35} distance={12} decay={1.6} />
@@ -91,19 +93,25 @@ function Lights() {
   );
 }
 
+const FLOOR_NORMAL = new THREE.Vector2(0.55, 0.55);
+const WALL_NORMAL = new THREE.Vector2(0.8, 0.8);
+
 function Room() {
   const theme = useAgentTheme();
-  const floor = useDisposable(floorTexture, []);
+  const floor = useDisposable(concreteMaps, [], (m) => disposeEach([m.map, m.normalMap, m.roughnessMap]));
   const walls = useDisposable(
     () => {
-      const longT = wallTexture();
-      longT.repeat.set(ROOM.halfX / 4, 1);
-      const shortT = wallTexture();
-      shortT.repeat.set(ROOM.halfZ / 4, 1);
-      return { longT, shortT };
+      // One set per wall length so the panel seams line up with the colour map's repeat.
+      const make = (repeat: number) => {
+        const map = wallTexture();
+        const { normalMap, roughnessMap } = panelMaps();
+        [map, normalMap, roughnessMap].forEach((t) => t.repeat.set(repeat, 1));
+        return { map, normalMap, roughnessMap };
+      };
+      return { long: make(ROOM.halfX / 4), short: make(ROOM.halfZ / 4) };
     },
     [],
-    (w) => disposeEach([w.longT, w.shortT]),
+    (w) => disposeEach([w.long.map, w.long.normalMap, w.long.roughnessMap, w.short.map, w.short.normalMap, w.short.roughnessMap]),
   );
   const spawnSign = useDisposable(() => labelTexture({ title: "SM-HQ // Range", kicker: "Lobby", subtitle: "WASD move · Shift walk · Space jump · Click fire · R reload · E interact", width: 1600, height: 256 }), []);
   const { halfX, halfZ, height } = ROOM;
@@ -115,7 +123,7 @@ function Room() {
       <Lights />
       <mesh rotation-x={-Math.PI / 2} userData={{ surface: "floor" }}>
         <planeGeometry args={[halfX * 2, halfZ * 2]} />
-        <meshStandardMaterial map={floor} roughness={0.85} metalness={0.05} />
+        <meshStandardMaterial {...floor} roughness={1} metalness={0.05} normalScale={FLOOR_NORMAL} />
       </mesh>
       <mesh rotation-x={Math.PI / 2} position-y={height}>
         <planeGeometry args={[halfX * 2, halfZ * 2]} />
@@ -124,20 +132,20 @@ function Room() {
       {/* back / front */}
       <mesh position={[0, height / 2, -halfZ]}>
         <planeGeometry args={[halfX * 2, height]} />
-        <meshStandardMaterial map={walls.longT} roughness={0.9} />
+        <meshStandardMaterial {...walls.long} roughness={1} normalScale={WALL_NORMAL} />
       </mesh>
       <mesh position={[0, height / 2, halfZ]} rotation-y={Math.PI}>
         <planeGeometry args={[halfX * 2, height]} />
-        <meshStandardMaterial map={walls.longT} roughness={0.9} />
+        <meshStandardMaterial {...walls.long} roughness={1} normalScale={WALL_NORMAL} />
       </mesh>
       {/* left / right */}
       <mesh position={[-halfX, height / 2, 0]} rotation-y={Math.PI / 2}>
         <planeGeometry args={[halfZ * 2, height]} />
-        <meshStandardMaterial map={walls.shortT} roughness={0.9} />
+        <meshStandardMaterial {...walls.short} roughness={1} normalScale={WALL_NORMAL} />
       </mesh>
       <mesh position={[halfX, height / 2, 0]} rotation-y={-Math.PI / 2}>
         <planeGeometry args={[halfZ * 2, height]} />
-        <meshStandardMaterial map={walls.shortT} roughness={0.9} />
+        <meshStandardMaterial {...walls.short} roughness={1} normalScale={WALL_NORMAL} />
       </mesh>
 
       {/* glowing base strips */}
@@ -170,10 +178,13 @@ function Room() {
         [-halfX + 0.6, halfZ - 0.6],
         [halfX - 0.6, halfZ - 0.6],
       ].map(([x, z]) => (
-        <mesh key={`${x}${z}`} position={[x, height / 2, z]}>
-          <boxGeometry args={[1.2, height, 1.2]} />
-          <meshStandardMaterial color="#1c2733" roughness={0.6} metalness={0.3} />
-        </mesh>
+        <group key={`${x}${z}`}>
+          <mesh position={[x, height / 2, z]}>
+            <boxGeometry args={[1.2, height, 1.2]} />
+            <meshStandardMaterial color="#1c2733" roughness={0.6} metalness={0.3} />
+          </mesh>
+          <ContactShadow x={x} z={z} radius={1.25} opacity={0.6} />
+        </group>
       ))}
 
       {/* range floor markings */}
@@ -271,6 +282,7 @@ function Arsenal() {
         <meshBasicMaterial map={sign} toneMapped={false} />
       </mesh>
       {/* long weapon table */}
+      <ContactShadow x={-ROOM.halfX + 0.6} z={0} radius={1} w={2} d={23.5} opacity={0.5} />
       <mesh position={[-ROOM.halfX + 0.55, 0.5, 0]}>
         <boxGeometry args={[1.1, 1, 22]} />
         <meshStandardMaterial color="#1b2530" metalness={0.4} roughness={0.5} />
@@ -324,6 +336,7 @@ function Trophies() {
               <planeGeometry args={[3.4, 0.85]} />
               <meshBasicMaterial map={plates[i]} toneMapped={false} />
             </mesh>
+            <ContactShadow x={TROPHY_X} z={z} radius={1.15} opacity={0.55} />
             <mesh position={[TROPHY_X, 0.55, z]}>
               <cylinderGeometry args={[0.55, 0.7, 1.1, 6]} />
               <meshStandardMaterial color="#1b2530" metalness={0.5} roughness={0.4} />
@@ -369,6 +382,7 @@ function Hologram() {
 
   return (
     <group position={[HOLOGRAM.x, 0, HOLOGRAM.z]}>
+      <ContactShadow x={0} z={0} radius={3.3} opacity={0.6} />
       <mesh position-y={0.15}>
         <cylinderGeometry args={[2.4, 2.6, 0.3, 6]} />
         <meshStandardMaterial color="#141d27" metalness={0.5} roughness={0.4} />
@@ -418,6 +432,7 @@ function Terminal() {
   });
   return (
     <group position={[TERMINAL.x, 0, TERMINAL.z]} rotation-y={0.35}>
+      <ContactShadow x={0} z={0} radius={1} w={3.4} d={1.9} opacity={0.6} />
       <mesh position-y={0.5}>
         <boxGeometry args={[2.4, 1, 1.0]} />
         <meshStandardMaterial color="#1b2530" metalness={0.5} roughness={0.45} />
@@ -445,6 +460,7 @@ function Crates() {
     <group>
       {CRATES.map((c, i) => (
         <group key={i} position={[c.x, 0, c.z]}>
+          <ContactShadow x={0} z={0} radius={1} w={c.s * 1.7} d={c.s * 1.7} opacity={0.6} />
           <mesh position-y={c.h / 2} material={mat}>
             <boxGeometry args={[c.s, c.h, c.s]} />
           </mesh>
