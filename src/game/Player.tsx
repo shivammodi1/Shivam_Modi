@@ -8,6 +8,7 @@ import { damp } from "./anim/spring";
 import { sound } from "./sound";
 import { sendMove, sendShot } from "./net";
 import { castFirst } from "./raycast";
+import { getAgentTheme } from "./theme";
 
 const EYE = 1.65;
 const RUN_SPEED = 5.6;
@@ -31,6 +32,10 @@ const tmpDir = new THREE.Vector3();
 const tmpFrom = new THREE.Vector3();
 const tmpTo = new THREE.Vector3();
 const tmpNormal = new THREE.Vector3();
+const camRight = new THREE.Vector3();
+const camUp = new THREE.Vector3();
+const camFwd = new THREE.Vector3();
+const hitTint = new THREE.Color();
 
 type Hit = THREE.Intersection<THREE.Object3D>;
 
@@ -64,6 +69,7 @@ export function Player() {
     reloadEnd: 0,
     frame: 0,
     bob: 0,
+    burstShots: 0,
   }).current;
 
   useLayoutEffect(() => {
@@ -179,7 +185,9 @@ export function Player() {
   const fire = (speed01: number) => {
     // Scheduled in real time so the fire rate holds on slow frames; a fresh burst starts from now.
     const now = performance.now() / 1000;
-    s.nextShotAt = (now - s.nextShotAt > BURST_GAP_S ? now : s.nextShotAt) + FIRE_INTERVAL;
+    const freshBurst = now - s.nextShotAt > BURST_GAP_S;
+    s.burstShots = freshBurst ? 1 : s.burstShots + 1;
+    s.nextShotAt = (freshBurst ? now : s.nextShotAt) + FIRE_INTERVAL;
     s.spray += 1;
     game.set((st) => ({ ammo: st.ammo - 1, shots: st.shots + 1 }));
     sound.shoot();
@@ -219,16 +227,30 @@ export function Player() {
           const head = hit.object.userData.part === "head";
           const flat = Math.hypot(tmpDir.x, tmpDir.z) || 1;
           bot.damage(head ? HEAD_DAMAGE : BODY_DAMAGE, head, tmpDir.x / flat, tmpDir.z / flat);
+          runtime.fx?.sparks(hit.point, tmpNormal.copy(tmpDir).negate(), hitTint.set(getAgentTheme().accent));
         }
       } else if (hit.face && !findUserData(hit.object, "noDecal")) {
         tmpNormal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
         runtime.spawnImpact?.(hit.point, tmpNormal);
+        runtime.fx?.sparks(hit.point, tmpNormal);
         sound.impact();
       }
     }
     runtime.spawnTracer?.(tmpFrom, tmpTo);
     sendShot(tmpTo);
+
+    // Brass out of the ejection port (right of the gun), and smoke once a spray gets going.
+    camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    camUp.setFromMatrixColumn(camera.matrixWorld, 1);
+    camera.getWorldDirection(camFwd);
+    // The viewmodel's ejection port in camera space (holder offset + receiver, at the 0.5 viewmodel scale).
+    tmpFrom.copy(camera.position).addScaledVector(camRight, 0.22).addScaledVector(camUp, -0.14).addScaledVector(camFwd, 0.52);
+    runtime.fx?.casing(tmpFrom, camRight, camUp);
+    if (s.burstShots >= 5 && s.burstShots % 3 === 0 && runtime.muzzle) runtime.fx?.smoke(runtime.muzzle.getWorldPosition(tmpTo));
   };
+
+  // Debug-only: lets the ?debug harness fire without pointer lock.
+  runtime.debugFire = () => fire(0);
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);

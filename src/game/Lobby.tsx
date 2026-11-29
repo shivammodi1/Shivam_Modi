@@ -7,6 +7,7 @@ import { Player } from "./Player";
 import { Viewmodel } from "./Gun";
 import { disposeGunMaterials } from "./gunMaterials";
 import { Effects } from "./Effects";
+import { ShotFx } from "./fx/ShotFx";
 import { Hud, PauseMenu } from "./Hud";
 import { PanelOverlay } from "./Panels";
 import { game, runtime } from "./store";
@@ -85,6 +86,7 @@ export default function Lobby() {
             <Atmosphere />
             <RemotePlayers />
             <Effects />
+            <ShotFx />
             <Player />
             <Viewmodel />
             <RenderPipeline onReady={markReady} />

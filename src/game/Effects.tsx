@@ -10,6 +10,8 @@ const SPARKS = 12;
 const TRACERS = 12;
 const TRACER_LIFE = 0.07;
 const SPARK_LIFE = 0.09;
+const DECAL_HOLD = 8;
+const DECAL_FADE = 2;
 
 export function Effects() {
   const decalTex = useDisposable(() => radialTexture("rgba(10,10,10,0.95)"), []);
@@ -17,13 +19,23 @@ export function Effects() {
   const decals = useRef<THREE.Mesh[]>([]);
   const sparks = useRef<THREE.Mesh[]>([]);
   const tracers = useRef<THREE.Mesh[]>([]);
-  const life = useRef({ decal: 0, spark: 0, tracer: 0, sparkAge: new Float32Array(SPARKS).fill(9), tracerAge: new Float32Array(TRACERS).fill(9) }).current;
+  const life = useRef({
+    decal: 0,
+    spark: 0,
+    tracer: 0,
+    decalAge: new Float32Array(DECALS),
+    sparkAge: new Float32Array(SPARKS).fill(9),
+    tracerAge: new Float32Array(TRACERS).fill(9),
+  }).current;
 
   useEffect(() => {
     const tmp = new THREE.Vector3();
     runtime.spawnImpact = (point, normal) => {
-      const d = decals.current[life.decal++ % DECALS];
+      const di = life.decal++ % DECALS;
+      const d = decals.current[di];
       if (d) {
+        life.decalAge[di] = 0;
+        (d.material as THREE.MeshBasicMaterial).opacity = 1;
         d.position.copy(point).addScaledVector(normal, 0.01);
         d.lookAt(tmp.copy(d.position).add(normal));
         d.rotation.z = Math.random() * Math.PI;
@@ -56,6 +68,15 @@ export function Effects() {
   }, [life]);
 
   useFrame((_, dt) => {
+    // Bullet holes hold for a while, then fade out instead of popping.
+    for (let i = 0; i < DECALS; i++) {
+      const d = decals.current[i];
+      if (!d || !d.visible) continue;
+      life.decalAge[i] += dt;
+      const k = (life.decalAge[i] - DECAL_HOLD) / DECAL_FADE;
+      if (k >= 1) d.visible = false;
+      else if (k > 0) (d.material as THREE.MeshBasicMaterial).opacity = 1 - k;
+    }
     for (let i = 0; i < TRACERS; i++) {
       const t = tracers.current[i];
       if (!t || !t.visible) continue;

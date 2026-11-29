@@ -432,3 +432,41 @@ export function contactShadowTexture() {
   }
   return shadowTex;
 }
+
+/** Muzzle-flash starbursts: a hot core with uneven spikes, so consecutive shots never look identical. */
+export function flashTextures(count = 4) {
+  const out: THREE.CanvasTexture[] = [];
+  for (let k = 0; k < count; k++) {
+    const s = 128;
+    const c = document.createElement("canvas");
+    c.width = c.height = s;
+    const g = c.getContext("2d")!;
+    g.translate(s / 2, s / 2);
+    g.globalCompositeOperation = "lighter";
+    const spikes = 5 + k;
+    for (let i = 0; i < spikes; i++) {
+      const a = (i / spikes) * Math.PI * 2 + Math.random() * 0.5;
+      const len = s * (0.28 + Math.random() * 0.22);
+      const w = s * (0.035 + Math.random() * 0.03);
+      const grad = g.createLinearGradient(0, 0, Math.cos(a) * len, Math.sin(a) * len);
+      grad.addColorStop(0, "rgba(255,230,170,0.95)");
+      grad.addColorStop(1, "rgba(255,140,40,0)");
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(Math.cos(a + Math.PI / 2) * w, Math.sin(a + Math.PI / 2) * w);
+      g.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+      g.lineTo(Math.cos(a - Math.PI / 2) * w, Math.sin(a - Math.PI / 2) * w);
+      g.fill();
+    }
+    const core = g.createRadialGradient(0, 0, 0, 0, 0, s * 0.22);
+    core.addColorStop(0, "rgba(255,255,240,1)");
+    core.addColorStop(0.4, "rgba(255,200,110,0.8)");
+    core.addColorStop(1, "rgba(255,120,30,0)");
+    g.fillStyle = core;
+    g.fillRect(-s / 2, -s / 2, s, s);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    out.push(tex);
+  }
+  return out;
+}

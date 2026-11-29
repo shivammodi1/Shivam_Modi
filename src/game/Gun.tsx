@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { createPortal, useFrame, useThree } from "@react-three/fiber";
-import { useDisposable } from "./disposable";
+import { disposeEach, useDisposable } from "./disposable";
 import { dark, metal, polymer } from "./gunMaterials";
-import { COLORS, radialTexture } from "./textures";
+import { COLORS, flashTextures } from "./textures";
 import { runtime } from "./store";
 import { useAgentTheme } from "./theme";
 import { prefersReducedMotion } from "./device";
@@ -68,6 +68,7 @@ export function GunModel({ accent = COLORS.red, muzzleRef, magRef, boltRef }: Gu
 }
 
 const VIEWMODEL_SCALE = 0.5;
+const FLASH_HDR = new THREE.Color(2.4, 2.1, 1.8); // pushed past 1 so bloom catches the flash
 const BOLT_Z = -0.05;
 
 /**
@@ -83,11 +84,16 @@ export function Viewmodel() {
   const bolt = useRef<THREE.Mesh>(null);
   const dropped = useRef<THREE.Mesh>(null);
   const flash = useRef<THREE.Mesh>(null);
+  const flashMat = useRef<THREE.MeshBasicMaterial>(null);
+  const lastFlash = useRef(0);
   const flashLight = useRef<THREE.PointLight>(null);
-  const flashTex = useDisposable(() => radialTexture("rgba(255,190,90,0.9)"), []);
+  const flashTex = useDisposable(() => flashTextures(4), [], disposeEach);
   const droppedMat = useDisposable(() => Object.assign(dark.clone(), { transparent: true }), []);
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
   const theme = useAgentTheme();
+
+  // Upload every flash variant now; the first time each one showed it cost a frame.
+  useEffect(() => flashTex.forEach((t) => gl.initTexture(t)), [flashTex, gl]);
 
   useEffect(() => {
     runtime.muzzle = muzzle.current;
@@ -138,11 +144,16 @@ export function Viewmodel() {
     }
     if (bolt.current) bolt.current.position.z = BOLT_Z + p.bolt * 0.05;
     if (flash.current) {
+      // A new shot: pick a starburst and an angle, and hold them for that flash.
+      if (p.flash > lastFlash.current + 0.01 && flashMat.current) {
+        flashMat.current.map = flashTex[(Math.random() * flashTex.length) | 0];
+        flash.current.rotation.z = Math.random() * Math.PI * 2;
+        const s = 0.16 + Math.random() * 0.1;
+        flash.current.scale.set(s, s, s);
+      }
       flash.current.visible = p.flash > 0.25;
-      const s = 0.14 + Math.random() * 0.1;
-      flash.current.scale.set(s, s, s);
-      flash.current.rotation.z = Math.random() * Math.PI;
     }
+    lastFlash.current = p.flash;
     if (flashLight.current) flashLight.current.intensity = p.flash * 6;
   });
 
@@ -159,7 +170,7 @@ export function Viewmodel() {
           </mesh>
           <mesh ref={flash} position={[0, 0.012, -0.66]} visible={false} userData={{ warm: true }}>
             <planeGeometry args={[1, 1]} />
-            <meshBasicMaterial map={flashTex} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial ref={flashMat} map={flashTex[0]} color={FLASH_HDR} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
           </mesh>
           <pointLight ref={flashLight} position={[0, 0.03, -0.7]} color="#ffb35a" distance={2} intensity={0} />
         </group>

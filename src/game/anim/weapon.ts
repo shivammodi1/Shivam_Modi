@@ -95,6 +95,11 @@ export class WeaponAnimator {
     return this.adsT;
   }
 
+  /** Current muzzle-flash strength (0..1), for lights outside the viewmodel. */
+  get flashLevel() {
+    return this.flash;
+  }
+
   setAds(on: boolean) {
     this.ads = on;
     if (on && this.state === "inspect") this.state = "idle";

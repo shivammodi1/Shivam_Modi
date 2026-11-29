@@ -116,6 +116,14 @@ export const runtime = {
   move: { speed01: 0, grounded: true },
   /** Filled by FrameMonitor for the ?debug overlay. */
   perf: { fps: 0, frameMs: 0, calls: 0, triangles: 0, textures: 0, geometries: 0, programs: 0 },
+  /** Set by Player; reachable only through the ?debug window hook. */
+  debugFire: null as null | (() => void),
+  /** Pooled shot effects, registered by ShotFx. */
+  fx: null as null | {
+    sparks: (point: Vector3, normal: Vector3, color?: import("three").Color) => void;
+    casing: (origin: Vector3, right: Vector3, up: Vector3) => void;
+    smoke: (origin: Vector3) => void;
+  },
   spawnImpact: null as null | ((point: Vector3, normal: Vector3) => void),
   spawnTracer: null as null | ((from: Vector3, to: Vector3) => void),
 };

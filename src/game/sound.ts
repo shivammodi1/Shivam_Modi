@@ -112,6 +112,15 @@ class SoundEngine {
     this.tone({ t, type: "square", freq: 1900, freqEnd: 500, dur: 0.025, peak: 0.06 * volume });
   }
 
+  /** A brass casing hitting concrete; `volume` from the impact speed. */
+  casing(volume: number) {
+    const t = this.now;
+    const f = 3000 + Math.random() * 900;
+    this.tone({ t, type: "triangle", freq: f, freqEnd: f * 0.92, dur: 0.07, peak: 0.05 * volume });
+    this.tone({ t, freq: f * 1.51, dur: 0.05, peak: 0.03 * volume });
+    this.burst({ t, filter: "highpass", freq: 5200, dur: 0.02, peak: 0.03 * volume });
+  }
+
   /** Weapon inspect: a soft cloth rustle and a metallic tick. */
   inspect() {
     const t = this.now;
