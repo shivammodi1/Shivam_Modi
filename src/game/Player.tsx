@@ -9,6 +9,7 @@ import { sound } from "./sound";
 import { sendMove, sendShot } from "./net";
 import { castFirst } from "./raycast";
 import { getAgentTheme } from "./theme";
+import { prefersReducedMotion } from "./device";
 
 const EYE = 1.65;
 const RUN_SPEED = 5.6;
@@ -68,7 +69,7 @@ export function Player() {
     spray: 0,
     reloadEnd: 0,
     frame: 0,
-    bob: 0,
+    baseFov: HIP_FOV,
     burstShots: 0,
   }).current;
 
@@ -192,6 +193,7 @@ export function Player() {
     game.set((st) => ({ ammo: st.ammo - 1, shots: st.shots + 1 }));
     sound.shoot();
     runtime.weapon.fire();
+    runtime.cameraFeel.fireKick();
 
     // First bullet is accurate; spray, running and jumping all bloom, like the real thing.
     let spread = s.spray <= 1 ? 0 : Math.min(0.0045 * s.spray, 0.04);
@@ -288,7 +290,10 @@ export function Player() {
     s.vy -= GRAVITY * dt;
     s.y += s.vy * dt;
     if (s.y <= 0) {
-      if (!s.grounded && s.vy < -4) sound.land();
+      if (!s.grounded) {
+        if (s.vy < -4) sound.land();
+        runtime.cameraFeel.land(-s.vy);
+      }
       s.y = 0;
       s.vy = 0;
       s.grounded = true;
@@ -305,7 +310,6 @@ export function Player() {
     }
     runtime.move.speed01 = speed01;
     runtime.move.grounded = s.grounded;
-    s.bob += horiz * dt * 2.4;
 
     // --- reload
     if (st.reloading) {
@@ -334,16 +338,18 @@ export function Player() {
       s.recoil -= s.recoil * Math.min(1, dt * 7);
     }
 
-    const bob = s.grounded ? Math.sin(s.bob * 2) * 0.025 * speed01 : 0;
+    // Head motion: landing dip, strafe roll, stride bob, fire kick, intro settle.
+    const feel = runtime.cameraFeel.update({ dt, side, speed01, grounded: s.grounded, reduced: prefersReducedMotion() });
 
-    // Aim-down-sights zoom.
-    const fov = damp(camera.fov, runtime.weapon.aiming ? ADS_FOV : HIP_FOV, 14, dt);
+    // Aim-down-sights zoom, plus the tiny kick per shot.
+    s.baseFov = damp(s.baseFov, runtime.weapon.aiming ? ADS_FOV : HIP_FOV, 14, dt);
+    const fov = s.baseFov + feel.fovKick;
     if (Math.abs(fov - camera.fov) > 0.01) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
-    camera.position.set(s.x, s.y + EYE + bob, s.z);
-    camera.rotation.set(Math.min(1.5, s.pitch + s.recoil), s.yaw, 0);
+    camera.position.set(s.x, s.y + EYE + feel.dy, s.z);
+    camera.rotation.set(Math.min(1.5, s.pitch + s.recoil + feel.pitch), s.yaw, feel.roll);
     runtime.player.x = s.x;
     runtime.player.z = s.z;
     runtime.player.yaw = s.yaw;

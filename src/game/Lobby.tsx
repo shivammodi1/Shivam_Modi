@@ -29,7 +29,12 @@ export default function Lobby() {
   const [fontsReady, setFontsReady] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const theme = useAgentTheme();
-  const markReady = useCallback(() => setSceneReady(true), []);
+  const markReady = useCallback(() => {
+    setSceneReady(true);
+    // The camera eases down into place as the lobby fades in from black.
+    runtime.cameraFeel.intro();
+  }, []);
+  const [fading, setFading] = useState(true);
 
   useEffect(() => {
     game.reset();
@@ -100,6 +105,7 @@ export default function Lobby() {
           <PanelOverlay />
         </>
       )}
+      {sceneReady && fading && <div className="vl-fadein" onAnimationEnd={() => setFading(false)} />}
       <PerfOverlay />
       {!sceneReady && (
         <div className="vl-loading">

@@ -3,6 +3,7 @@ import type { Object3D, Vector3 } from "three";
 import type { StationId } from "./data";
 import { sound } from "./sound";
 import { WeaponAnimator } from "./anim/weapon";
+import { CameraFeel } from "./anim/camera";
 
 export { RELOAD_S } from "./anim/weapon";
 
@@ -110,6 +111,8 @@ export const runtime = {
   bots: new Map<number, BotHandle>(),
   /** First-person weapon motion; Player drives it, Viewmodel draws it. */
   weapon: new WeaponAnimator(),
+  /** Head motion; Player applies it, Lobby starts the intro. */
+  cameraFeel: new CameraFeel(),
   /** Mouse movement since the last frame, consumed by the viewmodel for sway. */
   look: { dx: 0, dy: 0 },
   /** Player movement for weapon bob. */
