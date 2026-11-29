@@ -45,7 +45,7 @@ export function labelTexture({
   g.fillStyle = background;
   g.fillRect(0, 0, width, height);
 
-  // Angled accent block, the recurring Valorant UI motif.
+  // Angled accent block, the recurring tactical-shooter UI motif.
   g.fillStyle = accent;
   g.beginPath();
   g.moveTo(0, 0);

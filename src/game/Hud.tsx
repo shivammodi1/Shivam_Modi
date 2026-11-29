@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { STATIONS } from "./data";
+import { RIFLE_NAME, STATIONS } from "./data";
 import { MINIMAP_MARKS, ROOM } from "./layout";
 import { game, MAG_SIZE, openPanel, requestLock, runtime, toggleMute, useGame } from "./store";
 import { getCallsign, remotes, sendChat, updateProfile, useNet } from "./net";
@@ -53,7 +53,10 @@ export function Hud() {
         {feed.map((f) => (
           <div key={f.id} className="vl-feed__row">
             <span className="vl-feed__you">SHIVAM</span>
-            <span className="vl-feed__gun">Vandal{f.headshot ? " ◎" : ""}</span>
+            <span className="vl-feed__gun">
+              {RIFLE_NAME}
+              {f.headshot ? " ◎" : ""}
+            </span>
             <span className="vl-feed__victim">{f.victim}</span>
           </div>
         ))}
@@ -111,7 +114,7 @@ export function Hud() {
           <span>/ {reserve}</span>
         </div>
         <div className="vl-ammo__gun">
-          Vandal <small>{MAG_SIZE} rnd · R reload</small>
+          {RIFLE_NAME} <small>{MAG_SIZE} rnd · R reload</small>
         </div>
       </div>
 

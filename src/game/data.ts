@@ -1,5 +1,8 @@
 // Portfolio content shown inside the game lobby and main menu.
 
+/** The player's rifle in the HUD and kill feed. */
+export const RIFLE_NAME = "SM-25";
+
 export type StationId = "projects" | "arsenal" | "trophies" | "profile" | "comms" | "career" | "ranked";
 
 export const STATIONS: { id: StationId; key: string; label: string; hint: string }[] = [
@@ -86,12 +89,12 @@ export const PROJECTS: Project[] = [
 ];
 
 export const SKILL_LOADOUT = [
-  { title: "Frontend", weapon: "Vandal", skills: ["HTML5", "CSS3", "JavaScript", "TypeScript", "React", "Tailwind CSS"] },
-  { title: "Backend", weapon: "Phantom", skills: ["Node.js", "Express.js", "Python", "REST APIs"] },
-  { title: "Databases", weapon: "Guardian", skills: ["MongoDB", "MySQL", "Mongoose"] },
-  { title: "Languages", weapon: "Operator", skills: ["JavaScript", "TypeScript", "Python", "C", "C++"] },
-  { title: "Tools & Cloud", weapon: "Spectre", skills: ["Git", "VS Code", "AWS Basics", "Render", "Vercel", "Netlify"] },
-  { title: "Security & OS", weapon: "Sheriff", skills: ["Linux/Ubuntu", "Cybersecurity", "Kali Linux"] },
+  { title: "Frontend", weapon: "SM-25", skills: ["HTML5", "CSS3", "JavaScript", "TypeScript", "React", "Tailwind CSS"] },
+  { title: "Backend", weapon: "Wraith", skills: ["Node.js", "Express.js", "Python", "REST APIs"] },
+  { title: "Databases", weapon: "Sentinel", skills: ["MongoDB", "MySQL", "Mongoose"] },
+  { title: "Languages", weapon: "Longshot", skills: ["JavaScript", "TypeScript", "Python", "C", "C++"] },
+  { title: "Tools & Cloud", weapon: "Viperfang", skills: ["Git", "VS Code", "AWS Basics", "Render", "Vercel", "Netlify"] },
+  { title: "Security & OS", weapon: "Marshal", skills: ["Linux/Ubuntu", "Cybersecurity", "Kali Linux"] },
 ];
 
 export const PROFICIENCIES = [
@@ -135,7 +138,7 @@ export const CODING_PROFILES = [
 export const PROFILE = {
   name: "Shivam Modi",
   role: "Full-Stack Developer",
-  agentClass: "Duelist",
+  agentClass: "Full-Stack Specialist",
   origin: "Lucknow, India",
   bio: [
     "3rd year B.Tech CSE at Lovely Professional University, driven by building things that actually work and look great doing it.",
