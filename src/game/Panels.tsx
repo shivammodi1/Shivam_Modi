@@ -16,6 +16,10 @@ import {
   type StationId,
 } from "./data";
 import { closePanel, game, useGame } from "./store";
+import { prefersReducedMotion } from "./device";
+
+const EXIT_MS = 180;
+const exitMs = () => (prefersReducedMotion() ? 0 : EXIT_MS);
 import { sound } from "./sound";
 import { useCodingStats } from "./stats";
 import { ContribHeatmap } from "./ContribHeatmap";
@@ -25,12 +29,13 @@ const FORMSPREE_URL = "https://formspree.io/f/xandabjd";
 /** Station panel shown over the 3D lobby. */
 export function PanelOverlay() {
   const panel = useGame((s) => s.panel);
+  const closing = useGame((s) => s.panelClosing);
 
   useEffect(() => {
     if (!panel) return;
     // Esc can't re-grab the mouse (browsers don't count it as a user gesture), so it goes to the pause menu.
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === "Escape") closePanel(false);
+      if (e.code === "Escape") closePanel(false, exitMs());
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -38,12 +43,12 @@ export function PanelOverlay() {
 
   if (!panel) return null;
   return (
-    <div className="vl-panel-wrap">
+    <div className={`vl-panel-wrap ${closing ? "is-exiting" : ""}`}>
       <SectionView
         station={panel.station}
         item={panel.item}
         onSwitch={(station) => game.set({ panel: { station } })}
-        onClose={() => closePanel(true)}
+        onClose={() => closePanel(true, exitMs())}
         closeLabel="Back to lobby"
       />
     </div>

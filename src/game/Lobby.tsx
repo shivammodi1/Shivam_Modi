@@ -35,6 +35,9 @@ export default function Lobby() {
     runtime.cameraFeel.intro();
   }, []);
   const [fading, setFading] = useState(true);
+  const [sceneMounted, setSceneMounted] = useState(false);
+  const markMounted = useCallback(() => setSceneMounted(true), []);
+  const stage = sceneReady ? 3 : sceneMounted ? 2 : fontsReady ? 1 : 0;
 
   useEffect(() => {
     game.reset();
@@ -94,7 +97,7 @@ export default function Lobby() {
             <ShotFx />
             <Player />
             <Viewmodel />
-            <RenderPipeline onReady={markReady} />
+            <RenderPipeline onReady={markReady} onMounted={markMounted} />
           </Suspense>
         </Canvas>
       )}
@@ -111,9 +114,11 @@ export default function Lobby() {
         <div className="vl-loading">
           <p className="vl-kicker">Loading map</p>
           <h1 className="vl-title">SM-HQ // The Range</h1>
-          <div className="vl-loading__bar">
+          <div className="vl-loading__bar" role="progressbar" aria-valuemin={0} aria-valuemax={3} aria-valuenow={stage}>
+            <b className="vl-loading__progress" style={{ transform: `scaleX(${(stage + 0.15) / 3.15})` }} />
             <i />
           </div>
+          <p className="vl-loading__stage">{["Loading fonts", "Building the range", "Compiling shaders", "Ready"][stage]}</p>
         </div>
       )}
     </div>

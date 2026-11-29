@@ -39,6 +39,8 @@ export interface GameState {
   chatOpen: boolean;
   /** Aiming down sights (hides the crosshair). */
   ads: boolean;
+  /** The open panel is playing its exit animation. */
+  panelClosing: boolean;
 }
 
 let state: GameState = initialState();
@@ -62,6 +64,7 @@ function initialState(): GameState {
     muted: sound.muted,
     chatOpen: false,
     ads: false,
+    panelClosing: false,
   };
 }
 
@@ -77,6 +80,7 @@ export const game = {
     return () => listeners.delete(listener);
   },
   reset() {
+    clearTimeout(panelTimer);
     feedTimers.forEach(clearTimeout);
     feedTimers.clear();
     state = initialState();
@@ -144,16 +148,29 @@ export function requestLock() {
   }
 }
 
+let panelTimer: ReturnType<typeof setTimeout> | undefined;
+
 export function openPanel(station: StationId, item?: number) {
+  clearTimeout(panelTimer);
   sound.uiOpen();
-  game.set({ panel: { station, item }, prompt: null });
+  game.set({ panel: { station, item }, prompt: null, panelClosing: false });
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
-export function closePanel(relock = true) {
+/**
+ * Closes the station panel. The pointer lock is requested right away (it needs this click's user gesture);
+ * with `exitMs` the panel plays its exit animation before it unmounts.
+ */
+export function closePanel(relock = true, exitMs = 0) {
+  if (game.get().panelClosing) return;
   sound.uiClose();
-  game.set({ panel: null });
   if (relock) requestLock();
+  if (exitMs <= 0) {
+    game.set({ panel: null });
+    return;
+  }
+  game.set({ panelClosing: true });
+  panelTimer = setTimeout(() => game.set({ panel: null, panelClosing: false }), exitMs);
 }
 
 export function toggleMute() {

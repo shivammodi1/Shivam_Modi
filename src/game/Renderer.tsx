@@ -27,11 +27,14 @@ const WARM_FRAMES = 2;
  * The gun is drawn after a depth clear so it never sinks into walls. While a station panel covers the
  * screen the scene stops redrawing (the panel's blur over a live canvas was a large GPU cost).
  */
-export function RenderPipeline({ onReady }: { onReady: () => void }) {
+export function RenderPipeline({ onReady, onMounted }: { onReady: () => void; onMounted?: () => void }) {
   const { gl, scene, camera, size, viewport } = useThree();
   const { tier } = useQuality();
   const composer = useRef<EffectComposer | null>(null);
   const st = useRef({ warm: 0, ready: false, frozen: false }).current;
+
+  // The scene graph is up (everything suspended has loaded); shaders compile next.
+  useEffect(() => onMounted?.(), [onMounted]);
 
   useEffect(() => {
     const gunScene = runtime.gunScene;

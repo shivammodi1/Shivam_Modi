@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CERTS, CONTACT, EXPERIENCE, formatTenure, PROFILE, PROJECTS } from "./data";
 import { sound } from "./sound";
-import { isTouchOnly } from "./device";
+import { isTouchOnly, prefersReducedMotion } from "./device";
 import { useCodingStats } from "./stats";
 import { ThemePicker } from "./ThemePicker";
 import { themeVars, useAgentTheme } from "./theme";
@@ -59,16 +59,25 @@ export default function MainMenu() {
   }, [started]);
 
   useEffect(() => {
-    // Slight parallax on the agent portrait.
+    // Slight parallax on the agent portrait: at most one style write per frame.
+    if (prefersReducedMotion()) return;
+    let raf = 0;
+    let dx = 0;
+    let dy = 0;
+    const apply = () => {
+      raf = 0;
+      if (portrait.current) portrait.current.style.transform = `translate3d(${dx * -18}px, ${dy * -10}px, 0)`;
+    };
     const onMove = (e: MouseEvent) => {
-      const el = portrait.current;
-      if (!el) return;
-      const dx = e.clientX / window.innerWidth - 0.5;
-      const dy = e.clientY / window.innerHeight - 0.5;
-      el.style.transform = `translate3d(${dx * -18}px, ${dy * -10}px, 0)`;
+      dx = e.clientX / window.innerWidth - 0.5;
+      dy = e.clientY / window.innerHeight - 0.5;
+      if (!raf) raf = requestAnimationFrame(apply);
     };
     window.addEventListener("mousemove", onMove);
-    return () => window.removeEventListener("mousemove", onMove);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      cancelAnimationFrame(raf);
+    };
   }, []);
 
   const play = () => {
@@ -89,7 +98,7 @@ export default function MainMenu() {
   const click = () => sound.uiClick();
 
   return (
-    <div className="vl-root vl-menu" style={themeVars(theme)}>
+    <div className={`vl-root vl-menu ${started ? "" : "vl-menu--idle"}`} style={themeVars(theme)}>
       <div className="vl-menu__bg">
         <div className="vl-menu__slab vl-menu__slab--a" />
         <div className="vl-menu__slab vl-menu__slab--b" />
@@ -144,15 +153,16 @@ export default function MainMenu() {
         <p className="vl-kicker">
           {PROFILE.role} · {PROFILE.origin}
         </p>
-        <h1 className="vl-menu__name">
-          Shivam
+        <h1 className="vl-menu__name" aria-label="Shivam Modi">
+          <Letters text="Shivam" from={0} />
           <br />
-          Modi
+          <Letters text="Modi" from={6} />
         </h1>
 
         <div className="vl-menu__nav">
           <button
             className="vl-play"
+            style={{ "--i": 0 } as CSSProperties}
             onClick={play}
             onMouseEnter={() => {
               hover();
@@ -163,16 +173,16 @@ export default function MainMenu() {
             <span>{touchOnly ? "Explore" : "Play"}</span>
             <small>{touchOnly ? "Open the portfolio" : "Enter the 3D lobby"}</small>
           </button>
-          <Link className="vl-menu__item" to="/browse/profile" onMouseEnter={hover} onClick={click}>
+          <Link className="vl-menu__item" style={{ "--i": 1 } as CSSProperties} to="/browse/profile" onMouseEnter={hover} onClick={click}>
             Agent profile
           </Link>
-          <Link className="vl-menu__item" to="/browse/projects" onMouseEnter={hover} onClick={click}>
+          <Link className="vl-menu__item" style={{ "--i": 2 } as CSSProperties} to="/browse/projects" onMouseEnter={hover} onClick={click}>
             Projects
           </Link>
-          <a className="vl-menu__item" href={CONTACT.resume} target="_blank" rel="noopener noreferrer" onMouseEnter={hover} onClick={click}>
+          <a className="vl-menu__item" style={{ "--i": 3 } as CSSProperties} href={CONTACT.resume} target="_blank" rel="noopener noreferrer" onMouseEnter={hover} onClick={click}>
             Resume
           </a>
-          <Link className="vl-menu__item" to="/browse/comms" onMouseEnter={hover} onClick={click}>
+          <Link className="vl-menu__item" style={{ "--i": 4 } as CSSProperties} to="/browse/comms" onMouseEnter={hover} onClick={click}>
             Contact
           </Link>
         </div>
@@ -180,7 +190,7 @@ export default function MainMenu() {
 
       <div className="vl-menu__side">
         {job && (
-          <Link className="vl-menu__news vl-menu__news--live" to="/browse/career" onMouseEnter={hover} onClick={click}>
+          <Link className="vl-menu__news vl-menu__news--live" style={{ "--i": 0 } as CSSProperties} to="/browse/career" onMouseEnter={hover} onClick={click}>
             <span className="vl-tag">Now</span>
             <b>
               {job.role} at {job.company}
@@ -189,7 +199,7 @@ export default function MainMenu() {
           </Link>
         )}
         {featured && (
-          <a className="vl-menu__news" href={featured.url} target="_blank" rel="noopener noreferrer" onMouseEnter={hover} onClick={click}>
+          <a className="vl-menu__news" style={{ "--i": 1 } as CSSProperties} href={featured.url} target="_blank" rel="noopener noreferrer" onMouseEnter={hover} onClick={click}>
             <span className="vl-tag vl-tag--gold">Featured</span>
             <b>{featured.title}</b>
             <small>
@@ -224,8 +234,9 @@ export default function MainMenu() {
       )}
 
       {queueing && (
-        <div className="vl-matchfound">
+        <div className="vl-matchfound" style={{ "--match-ms": `${MATCH_FOUND_MS}ms` } as CSSProperties}>
           <div className="vl-matchfound__band">
+            <i className="vl-matchfound__timer" />
             <small>Match found</small>
             <b>SM-HQ // The Range</b>
             <span>Lobby · Practice</span>
@@ -233,5 +244,18 @@ export default function MainMenu() {
         </div>
       )}
     </div>
+  );
+}
+
+/** One span per letter so the name can stagger in; screen readers get the h1's aria-label. */
+function Letters({ text, from }: { text: string; from: number }) {
+  return (
+    <>
+      {text.split("").map((ch, i) => (
+        <span key={i} className="vl-letter" aria-hidden="true" style={{ "--i": from + i } as CSSProperties}>
+          {ch}
+        </span>
+      ))}
+    </>
   );
 }

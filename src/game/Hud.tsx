@@ -100,7 +100,14 @@ export function Hud() {
 
       <div className="vl-ammo">
         <div className="vl-ammo__count">
-          {reloading ? <span className="vl-ammo__reload">Reloading</span> : <b className={ammo <= 5 ? "is-low" : ""}>{ammo}</b>}
+          {reloading ? (
+            <span className="vl-ammo__reload">Reloading</span>
+          ) : (
+            // Keyed by the count so each shot replays the tick.
+            <b key={ammo} className={`vl-tick ${ammo <= 5 ? "is-low" : ""}`}>
+              {ammo}
+            </b>
+          )}
           <span>/ {reserve}</span>
         </div>
         <div className="vl-ammo__gun">
@@ -135,6 +142,11 @@ function Minimap() {
 
     let raf = 0;
     const draw = () => {
+      // Hidden under a station panel: skip the redraw.
+      if (game.get().panel) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
       g.clearRect(0, 0, size, size);
       g.fillStyle = "rgba(15,25,35,0.72)";
       g.fillRect(0, 0, size, size);
